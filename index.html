@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SK Namkeen — Face Attendance System</title>
+  <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+  <style>
+    :root {
+      --primary: #0b4f8a;
+      --primary-dark: #07355e;
+      --bg: #f4f8fc;
+      --card: #ffffff;
+      --success: #16a34a;
+      --warn: #d97706;
+      --danger: #dc2626;
+      --text: #1e293b;
+    }
+    * { box-sizing: border-box; font-family: Arial, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 14px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    header h1 { margin: 0; font-size: 18px; }
+    .nav-btns button {
+      background: #fff;
+      color: var(--primary);
+      border: none;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-weight: bold;
+      cursor: pointer;
+      margin-left: 6px;
+    }
+    .nav-btns button.active { background: #bae6fd; }
+    .container { max-width: 920px; margin: 18px auto; padding: 0 14px; }
+    .card {
+      background: var(--card);
+      border-radius: 10px;
+      padding: 18px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+      margin-bottom: 16px;
+    }
+    .hidden { display: none; }
+    .video-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 440px;
+      margin: 0 auto;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #000;
+    }
+    video, canvas { width: 100%; display: block; }
+    canvas { position: absolute; top: 0; left: 0; }
+    .status-box {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 8px;
+      font-weight: bold;
+      text-align: center;
+      background: #e0f2fe;
+      color: var(--primary-dark);
+    }
+    .status-box.ok { background: #dcfce7; color: #166534; }
+    .status-box.err { background: #fee2e2; color: #991b1b; }
+    input, select, button.action {
+      padding: 10px 12px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      font-size: 14px;
+    }
+    button.action {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button.action:hover { background: var(--primary-dark); }
+    .form-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .cal-head { text-align: center; font-weight: bold; font-size: 12px; color: #475569; }
+    .cal-day {
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 8px 4px;
+      text-align: center;
+      min-height: 62px;
+      font-size: 12px;
+      background: #f8fafc;
+    }
+    .cal-day.present { background: #dcfce7; border-color: #86efac; }
+    .cal-day.partial { background: #fef9c3; border-color: #fde047; }
+    .cal-day.absent { background: #fee2e2; border-color: #fca5a5; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+    th, td { border: 1px solid #e2e8f0; padding: 8px; text-align: left; }
+    th { background: #eff6ff; color: var(--primary-dark); }
+    .table-wrap { overflow-x: auto; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>SK Namkeen — Attendance System</h1>
+  <div class="nav-btns">
+    <button id="btnScan" class="active" onclick="showTab('scan')">Face Scan</button>
+    <button id="btnCal" onclick="showTab('calendar')">My Calendar</button>
+    <button id="btnAdmin" onclick="showTab('admin')">Admin</button>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- TAB 1: FACE SCAN -->
+  <div id="tab-scan" class="card">
+    <h2>Live Face + Eye-Blink Attendance</h2>
+    <p style="font-size:13px; color:#475569;">
+      Photo se attendance nahi lagegi. Chehra pehchanne ke baad <b>aankh jhapkayein (Blink)</b>. GPS location aur shift automatic capture hogi.
+    </p>
+    <div class="video-wrap">
+      <video id="video" autoplay muted playsinline></video>
+      <canvas id="overlay"></canvas>
+    </div>
+    <div id="scanStatus" class="status-box">AI models aur staff photos load ho rahe hain...</div>
+  </div>
+
+  <!-- TAB 2: WORKER PERSONAL CALENDAR -->
+  <div id="tab-calendar" class="card hidden">
+    <h2>Apni Attendance Calendar Dekhein</h2>
+    <div class="form-row">
+      <input type="text" id="calEmpId" placeholder="Worker ID (e.g. EMP01)" />
+      <input type="password" id="calPin" placeholder="Apna 4-digit PIN" />
+      <input type="month" id="calMonth" />
+      <button class="action" onclick="loadWorkerCalendar()">Calendar Dekhein</button>
+    </div>
+    <div id="calInfo" style="font-weight:bold; margin-bottom:8px;"></div>
+    <div id="calContainer"></div>
+  </div>
+
+  <!-- TAB 3: ADMIN SECTION -->
+  <div id="tab-admin" class="card hidden">
+    <h2>Admin Dashboard (Sirf Admin Ke Liye)</h2>
+    <div id="adminLoginBox" class="form-row">
+      <input type="password" id="adminPinInput" placeholder="Admin PIN dalein" />
+      <button class="action" onclick="loadAdminReport()">Login & Report Dekhein</button>
+    </div>
+    <div id="adminContent" class="hidden">
+      <div class="form-row">
+        <input type="text" id="adminFilterDate" placeholder="Date filter (DD/MM/YYYY)" oninput="renderAdminTable()" />
+        <select id="adminFilterShift" onchange="renderAdminTable()">
+          <option value="">All Shifts</option>
+          <option value="DAY">DAY Shift</option>
+          <option value="NIGHT">NIGHT Shift</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Emp ID</th>
+              <th>Name</th>
+              <th>Shift</th>
+              <th>Status</th>
+              <th>Time</th>
+              <th>Distance</th>
+              <th>Map</th>
+            </tr>
+          </thead>
+          <tbody id="adminTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // APNA DEPLOYED GOOGLE APPS SCRIPT WEB APP URL YAHAN DALEIN
+  const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzHeAvmO5xqYGI-7cTe8hM-rxhfeE9G7RzUpw6UWSTJikHOcSxy7PwwFtQSw2f_WsjCKw/exec";
+
+  const MODEL_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/";
+  let labeledDescriptors = [];
+  let isProcessingAttendance = false;
+  let blinkFrames = 0;
+  let adminRecords = [];
+
+  // Default current month for calendar input (YYYY-MM)
+  const nowObj = new Date();
+  document.getElementById("calMonth").value =
+    nowObj.getFullYear() + "-" + String(nowObj.getMonth() + 1).padStart(2, "0");
+
+  function showTab(tabName) {
+    ["scan", "calendar", "admin"].forEach(t => {
+      document.getElementById("tab-" + t).classList.toggle("hidden", t !== tabName);
+      const btnId = "btn" + t.charAt(0).toUpperCase() + t.slice(1);
+      document.getElementById(btnId).classList.toggle("active", t === tabName);
+    });
+  }
+
+  function setStatus(msg, type = "") {
+    const el = document.getElementById("scanStatus");
+    el.textContent = msg;
+    el.className = "status-box " + type;
+  }
+
+  // Eye Aspect Ratio (EAR) for Liveness / Blink Detection
+  function getEAR(eye) {
+    const dist = (p1, p2) => Math.hypot(p1.x - p2.x, p1.y - p2.y);
+    const v1 = dist(eye[1], eye[5]);
+    const v2 = dist(eye[2], eye[4]);
+    const h = dist(eye[0], eye[3]);
+    return (v1 + v2) / (2.0 * h);
+  }
+
+  async function initSystem() {
+    try {
+      await Promise.all([
+        faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL),
+        faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+        faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+      ]);
+
+      setStatus("Staff photos load ho rahi hain...");
+      const res = await fetch(`${APPS_SCRIPT_URL}?action=staffList`);
+      const data = await res.json();
+      if (data.status !== "success") throw new Error("Staff list load nahi ho saki.");
+
+      labeledDescriptors = [];
+      for (const person of data.staff) {
+        try {
+          const img = await faceapi.fetchImage(person.photoUrl);
+          const detection = await faceapi
+            .detectSingleFace(img)
+            .withFaceLandmarks()
+            .withFaceDescriptor();
+          if (detection) {
+            const label = `${person.empId}::${person.name}`;
+            labeledDescriptors.push(new faceapi.LabeledFaceDescriptors(label, [detection.descriptor]));
+          }
+        } catch (e) {
+          console.warn("Photo skip:", person.name, e);
+        }
+      }
+
+      const video = document.getElementById("video");
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+      video.srcObject = stream;
+
+      video.addEventListener("play", () => {
+        const canvas = document.getElementById("overlay");
+        const displaySize = { width: video.clientWidth, height: video.clientHeight };
+        faceapi.matchDimensions(canvas, displaySize);
+        setStatus("Camera ready! Apna chehra camera ke saamne layein.");
+
+        setInterval(async () => {
+          if (isProcessingAttendance || document.getElementById("tab-scan").classList.contains("hidden")) return;
+
+          const detections = await faceapi
+            .detectAllFaces(video)
+            .withFaceLandmarks()
+            .withFaceDescriptors();
+
+          const resized = faceapi.resizeResults(detections, displaySize);
+          const ctx = canvas.getContext("2d");
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+          if (!resized.length || !labeledDescriptors.length) {
+            blinkFrames = 0;
+            return;
+          }
+
+          const matcher = new faceapi.FaceMatcher(labeledDescriptors, 0.55);
+          const best = matcher.findBestMatch(resized[0].descriptor);
+
+          if (best.label === "unknown") {
+            blinkFrames = 0;
+            setStatus("Chehra match nahi hua. Kripya seedha dekhein.", "err");
+            return;
+          }
+
+          const [empId, name] = best.label.split("::");
+          const landmarks = resized[0].landmarks;
+          const leftEAR = getEAR(landmarks.getLeftEye());
+          const rightEAR = getEAR(landmarks.getRightEye());
+          const avgEAR = (leftEAR + rightEAR) / 2.0;
+
+          // Blink detection threshold
+          if (avgEAR < 0.23) {
+            blinkFrames++;
+          } else if (blinkFrames >= 1) {
+            blinkFrames = 0;
+            isProcessingAttendance = true;
+            setStatus(`${name} (${empId}) — Blink verified! Location le kar attendance save ho rahi hai...`);
+            await markAttendance(empId, name);
+          } else {
+            setStatus(`Pehchan ho gayi: ${name} (${empId}). Kripya aankh jhapkayein (Blink) taaki photo spoofing block ho sake.`);
+          }
+        }, 250);
+      });
+
+    } catch (err) {
+      setStatus("Setup Error: " + err.message, "err");
+    }
+  }
+
+  function markAttendance(empId, name) {
+    return new Promise((resolve) => {
+      if (!navigator.geolocation) {
+        setStatus("Is device mein GPS / Location support nahi hai.", "err");
+        isProcessingAttendance = false;
+        return resolve();
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          try {
+            const payload = {
+              empId: empId,
+              name: name,
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude
+            };
+
+            const r = await fetch(APPS_SCRIPT_URL, {
+              method: "POST",
+              body: JSON.stringify(payload)
+            });
+            const result = await r.json();
+            setStatus(result.message, result.status === "success" ? "ok" : "err");
+          } catch (e) {
+            setStatus("Server se connect nahi ho paya: " + e.message, "err");
+          } finally {
+            setTimeout(() => {
+              isProcessingAttendance = false;
+              resolve();
+            }, 3500);
+          }
+        },
+        (err) => {
+          setStatus("Location permission zaroori hai: " + err.message, "err");
+          isProcessingAttendance = false;
+          resolve();
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    });
+  }
+
+  // WORKER PERSONAL CALENDAR
+  async function loadWorkerCalendar() {
+    const empId = document.getElementById("calEmpId").value.trim();
+    const pin = document.getElementById("calPin").value.trim();
+    const ym = document.getElementById("calMonth").value; // YYYY-MM
+    if (!empId || !ym) return alert("Worker ID aur Month chunein.");
+
+    const [yyyy, mm] = ym.split("-");
+    const queryMonth = `${mm}/${yyyy}`;
+
+    const res = await fetch(`${APPS_SCRIPT_URL}?action=workerCalendar&empId=${encodeURIComponent(empId)}&pin=${encodeURIComponent(pin)}&month=${encodeURIComponent(queryMonth)}`);
+    const data = await res.json();
+
+    if (data.status !== "success") {
+      document.getElementById("calInfo").innerHTML = `<span style="color:var(--danger)">${data.message}</span>`;
+      document.getElementById("calContainer").innerHTML = "";
+      return;
+    }
+
+    document.getElementById("calInfo").textContent =
+      `Worker: ${data.worker.name} (${data.worker.empId}) | Mahina: ${mm}/${yyyy}`;
+
+    // Group logs by DD/MM/YYYY
+    const dayMap = {};
+    for (const item of data.logs) {
+      if (!dayMap[item.date]) dayMap[item.date] = [];
+      dayMap[item.date].push(item);
+    }
+
+    const daysInMonth = new Date(parseInt(yyyy, 10), parseInt(mm, 10), 0).getDate();
+    let html = `<div class="cal-grid">`;
+    ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].forEach(d => {
+      html += `<div class="cal-head">${d}</div>`;
+    });
+
+    const firstDayIdx = new Date(parseInt(yyyy, 10), parseInt(mm, 10) - 1, 1).getDay();
+    for (let b = 0; b < firstDayIdx; b++) html += `<div></div>`;
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dd = String(d).padStart(2, "0");
+      const dateStr = `${dd}/${mm}/${yyyy}`;
+      const entries = dayMap[dateStr] || [];
+      const hasIn = entries.some(e => e.status === "IN");
+      const hasOut = entries.some(e => e.status === "OUT");
+
+      let cls = "absent";
+      let badge = "A";
+      if (hasIn && hasOut) { cls = "present"; badge = "P (IN+OUT)"; }
+      else if (entries.length > 0) { cls = "partial"; badge = entries.map(x => x.status).join("/"); }
+
+      html += `<div class="cal-day ${cls}">
+        <div><b>${dd}</b></div>
+        <div style="margin-top:4px; font-weight:bold;">${badge}</div>
+      </div>`;
+    }
+
+    html += `</div>`;
+    document.getElementById("calContainer").innerHTML = html;
+  }
+
+  // ADMIN PANEL
+  async function loadAdminReport() {
+    const adminPin = document.getElementById("adminPinInput").value.trim();
+    if (!adminPin) return alert("Admin PIN dalein.");
+
+    const res = await fetch(`${APPS_SCRIPT_URL}?action=adminData&adminPin=${encodeURIComponent(adminPin)}`);
+    const data = await res.json();
+
+    if (data.status !== "success") {
+      return alert(data.message);
+    }
+
+    adminRecords = data.records || [];
+    document.getElementById("adminLoginBox").classList.add("hidden");
+    document.getElementById("adminContent").classList.remove("hidden");
+    renderAdminTable();
+  }
+
+  function renderAdminTable() {
+    const fDate = document.getElementById("adminFilterDate").value.trim();
+    const fShift = document.getElementById("adminFilterShift").value;
+    const tbody = document.getElementById("adminTableBody");
+    tbody.innerHTML = "";
+
+    const filtered = adminRecords.filter(r => {
+      const matchDate = !fDate || String(r.date).includes(fDate);
+      const matchShift = !fShift || r.shift === fShift;
+      return matchDate && matchShift;
+    });
+
+    for (const r of filtered) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${r.date}</td>
+        <td>${r.empId}</td>
+        <td>${r.name}</td>
+        <td><b>${r.shift}</b></td>
+        <td>${r.type}</td>
+        <td>${r.time}</td>
+        <td>${r.distance}</td>
+        <td><a href="${r.mapLink}" target="_blank">Map</a></td>
+      `;
+      tbody.appendChild(tr);
+    }
+  }
+
+  initSystem();
+</script>
+</body>
+</html>
