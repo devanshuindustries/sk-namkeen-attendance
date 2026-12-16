@@ -183,6 +183,7 @@
       <canvas id="overlay" class="overlay-canvas"></canvas>
     </div>
     <div id="scanStatus" class="status-box">AI models aur staff photos load ho rahe hain...</div>
+    <div id="loadedFacesInfo" style="margin-top:8px; text-align:center; font-size:12px; color:#475569;"></div>
     <div class="center-row">
       <button class="action" onclick="startCameraOnly()">Camera Retry / Permission Check</button>
     </div>
@@ -328,28 +329,57 @@
     return (v1 + v2) / (2.0 * h);
   }
 
+  function loadImageWithCors(url) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error("Image CORS/Load failed: " + url));
+      img.src = url + (url.includes("?") ? "&" : "?") + "t=" + Date.now();
+    });
+  }
+
   async function refreshFaceDescriptors() {
     const res = await fetch(`${APPS_SCRIPT_URL}?action=staffList`);
     const data = await res.json();
     if (data.status !== "success") throw new Error("Staff list load nahi ho saki.");
 
     const nextDescriptors = [];
+    let failedCount = 0;
+
     for (const person of data.staff) {
       try {
-        const img = await faceapi.fetchImage(person.photoUrl);
+        let img;
+        try {
+          img = await loadImageWithCors(person.photoUrl);
+        } catch (corsErr) {
+          img = await faceapi.fetchImage(person.photoUrl);
+        }
+
         const detection = await faceapi
-          .detectSingleFace(img)
+          .detectSingleFace(img, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.35 }))
           .withFaceLandmarks()
           .withFaceDescriptor();
+
         if (detection) {
           const label = `${person.empId}::${person.name}`;
           nextDescriptors.push(new faceapi.LabeledFaceDescriptors(label, [detection.descriptor]));
+        } else {
+          failedCount++;
         }
       } catch (e) {
+        failedCount++;
         console.warn("Photo skip:", person.name, e);
       }
     }
+
     labeledDescriptors = nextDescriptors;
+    const infoEl = document.getElementById("loadedFacesInfo");
+    if (infoEl) {
+      infoEl.textContent =
+        `Registered Staff: ${data.staff.length} | Face Scan Ready: ${labeledDescriptors.length}` +
+        (failedCount ? ` | Skipped/CORS: ${failedCount}` : "");
+    }
   }
 
   async function loadModelsAndStaff() {
@@ -398,17 +428,25 @@
         width: video.clientWidth || 440,
         height: video.clientHeight || 300
       };
+      canvas.width = displaySize.width;
+      canvas.height = displaySize.height;
       faceapi.matchDimensions(canvas, displaySize);
-      setStatus("Camera ready! Apna chehra camera ke saamne layein.", "ok");
+
+      if (!labeledDescriptors.length) {
+        setStatus("Camera chalu hai, par kisi staff ki reference photo face-scan ke liye load nahi ho paayi.", "err");
+      } else {
+        setStatus("Camera ready! Apna chehra camera ke saamne layein.", "ok");
+      }
 
       if (!scanLoopStarted) {
         scanLoopStarted = true;
         setInterval(async () => {
           if (isProcessingAttendance || document.getElementById("tab-scan").classList.contains("hidden")) return;
-          if (!video.srcObject || video.paused || video.ended) return;
+          if (!video.srcObject || video.paused || video.ended || video.readyState < 2) return;
+          if (!labeledDescriptors.length) return;
 
           const detections = await faceapi
-            .detectAllFaces(video)
+            .detectAllFaces(video, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.4 }))
             .withFaceLandmarks()
             .withFaceDescriptors();
 
@@ -416,17 +454,22 @@
           const ctx = canvas.getContext("2d");
           ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-          if (!resized.length || !labeledDescriptors.length) {
+          if (!resized.length) {
             blinkFrames = 0;
             return;
           }
 
-          const matcher = new faceapi.FaceMatcher(labeledDescriptors, 0.55);
+          const box = resized[0].detection.box;
+          ctx.strokeStyle = "#16a34a";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(box.x, box.y, box.width, box.height);
+
+          const matcher = new faceapi.FaceMatcher(labeledDescriptors, 0.6);
           const best = matcher.findBestMatch(resized[0].descriptor);
 
           if (best.label === "unknown") {
             blinkFrames = 0;
-            setStatus("Chehra match nahi hua. Kripya seedha dekhein.", "err");
+            setStatus("Chehra match nahi hua. Kripya seedha aur roshni mein dekhein.", "err");
             return;
           }
 
@@ -436,7 +479,7 @@
           const rightEAR = getEAR(landmarks.getRightEye());
           const avgEAR = (leftEAR + rightEAR) / 2.0;
 
-          if (avgEAR < 0.23) {
+          if (avgEAR < 0.24) {
             blinkFrames++;
           } else if (blinkFrames >= 1) {
             blinkFrames = 0;
