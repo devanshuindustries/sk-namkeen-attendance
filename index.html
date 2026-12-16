@@ -227,6 +227,7 @@
       <input type="password" id="adminPinInput" placeholder="Admin PIN dalein" />
       <button class="action" onclick="loadAdminReport()">Admin Login</button>
     </div>
+    <div id="adminErrorBox" class="status-box err hidden" style="margin-top:8px;"></div>
 
     <div id="adminContent" class="hidden">
       <div class="badge-bar">
@@ -642,23 +643,57 @@
 
   // ADMIN LOGIN, ADD EMPLOYEE WITH FACE PHOTO & REPORT
   async function loadAdminReport() {
-    const adminPin = document.getElementById("adminPinInput").value.trim();
-    if (!adminPin) return alert("Admin PIN dalein.");
+  const adminPin = document.getElementById("adminPinInput").value.trim();
+  const statusBox = document.getElementById("adminErrorBox");
 
-    const res = await fetch(`${APPS_SCRIPT_URL}?action=adminData&adminPin=${encodeURIComponent(adminPin)}`);
-    const data = await res.json();
+  if (!adminPin) {
+    if (statusBox) {
+      statusBox.textContent = "Kripya Admin PIN dalein.";
+      statusBox.classList.remove("hidden");
+    }
+    return;
+  }
+
+  try {
+    if (statusBox) {
+      statusBox.textContent = "Admin data load ho raha hai...";
+      statusBox.classList.remove("hidden");
+    }
+
+    const url = `${APPS_SCRIPT_URL}?action=adminData&adminPin=${encodeURIComponent(adminPin)}`;
+    const res = await fetch(url);
+    const text = await res.text();
+    let data;
+
+    try {
+      data = JSON.parse(text);
+    } catch (parseErr) {
+      throw new Error("Apps Script se valid JSON nahi mila. Kya deployment 'Anyone' access par hai?");
+    }
 
     if (data.status !== "success") {
-      return alert(data.message);
+      throw new Error(data.message || "Admin PIN galat hai ya data nahi mila.");
+    }
+
+    if (statusBox) {
+      statusBox.textContent = "";
+      statusBox.classList.add("hidden");
     }
 
     currentAdminPin = adminPin;
-    adminRecords = data.records || [];
+    adminRecords = Array.isArray(data.records) ? data.records : [];
     document.getElementById("adminLoginBox").classList.add("hidden");
     document.getElementById("adminContent").classList.remove("hidden");
     renderAdminTable();
+  } catch (err) {
+    if (statusBox) {
+      statusBox.textContent = "Admin Error: " + err.message;
+      statusBox.classList.remove("hidden");
+    } else {
+      alert("Admin Error: " + err.message);
+    }
   }
-
+}
   function adminLogout() {
     currentAdminPin = "";
     document.getElementById("adminPinInput").value = "";
