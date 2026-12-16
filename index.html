@@ -104,7 +104,7 @@
       cursor: pointer;
     }
     .center-row { display: flex; justify-content: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
-    .form-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+    .form-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; align-items: center; }
     .badge-bar {
       background: #eff6ff;
       border: 1px solid #bfdbfe;
@@ -124,6 +124,18 @@
       padding: 14px;
       background: #f8fafc;
       margin-top: 18px;
+    }
+    .admin-cam-box {
+      max-width: 260px;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #000;
+      margin-bottom: 10px;
+      border: 2px solid var(--primary);
+    }
+    .admin-cam-box video {
+      width: 100%;
+      display: block;
     }
     .preview-img {
       width: 120px;
@@ -201,7 +213,7 @@
 
     <div id="workerLoginBox" class="form-row">
       <input type="text" id="loginEmpId" placeholder="Worker ID (e.g. EMP0001)" />
-      <input type="password" id="loginWorkerPin" placeholder="Apna 4-digit PIN" />
+      <input type="password" id="loginWorkerPin" placeholder="Apna 4-digit PIN" onkeydown="if(event.key==='Enter') workerLogin()" />
       <button class="action" onclick="workerLogin()">Worker Login</button>
     </div>
 
@@ -224,7 +236,7 @@
     <h2>Admin Dashboard (Sirf Admin Ke Liye)</h2>
 
     <div id="adminLoginBox" class="form-row">
-      <input type="password" id="adminPinInput" placeholder="Admin PIN dalein" />
+      <input type="password" id="adminPinInput" placeholder="Admin PIN dalein (e.g. SKN@2026)" onkeydown="if(event.key==='Enter') loadAdminReport()" />
       <button class="action" onclick="loadAdminReport()">Admin Login</button>
     </div>
     <div id="adminErrorBox" class="status-box err hidden" style="margin-top:8px;"></div>
@@ -245,7 +257,12 @@
           <input type="password" id="newEmpPin" placeholder="4-Digit Worker PIN" />
         </div>
 
+        <div id="adminCamWrap" class="admin-cam-box hidden">
+          <video id="adminVideo" autoplay muted playsinline></video>
+        </div>
+
         <div class="form-row">
+          <button type="button" class="secondary" onclick="startAdminCamera()">Admin Camera Chalu Karein</button>
           <button type="button" class="action" onclick="captureFaceFromCamera()">Live Camera Se Photo Lein</button>
           <input type="file" id="newEmpPhotoFile" accept="image/*" onchange="handlePhotoFileSelect(event)" />
           <button type="button" class="action" style="background:var(--success);" onclick="submitNewEmployee()">Employee Save Karein</button>
@@ -303,6 +320,7 @@
   let currentAdminPin = "";
   let loggedInWorker = null;
   let capturedPhotoBase64 = "";
+  let activeStream = null;
 
   const nowObj = new Date();
   document.getElementById("calMonth").value =
@@ -314,6 +332,9 @@
       const btnId = "btn" + t.charAt(0).toUpperCase() + t.slice(1);
       document.getElementById(btnId).classList.toggle("active", t === tabName);
     });
+    if (tabName === "admin" && currentAdminPin) {
+      startAdminCamera();
+    }
   }
 
   function setStatus(msg, type = "") {
@@ -339,14 +360,28 @@
     return (v1 + v2) / (2.0 * h);
   }
 
-  function loadImageWithCors(url) {
+  function loadImageElement(src) {
     return new Promise((resolve, reject) => {
       const img = new Image();
       img.crossOrigin = "anonymous";
       img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error("Image CORS/Load failed: " + url));
-      img.src = url;
+      img.onerror = () => reject(new Error("Image load failed"));
+      img.src = src;
     });
+  }
+
+  async function loadStaffImageSafely(photoUrl) {
+    try {
+      return await loadImageElement(photoUrl);
+    } catch (directErr) {
+      // Fallback via Apps Script CORS-free Base64 endpoint
+      const res = await fetch(`${APPS_SCRIPT_URL}?action=getPhotoData&url=${encodeURIComponent(photoUrl)}`);
+      const data = await parseJsonSafe(res);
+      if (data.status === "success" && data.dataUrl) {
+        return await loadImageElement(data.dataUrl);
+      }
+      throw directErr;
+    }
   }
 
   async function refreshFaceDescriptors() {
@@ -359,13 +394,7 @@
 
     for (const person of data.staff) {
       try {
-        let img;
-        try {
-          img = await loadImageWithCors(person.photoUrl);
-        } catch (corsErr) {
-          img = await faceapi.fetchImage(person.photoUrl);
-        }
-
+        const img = await loadStaffImageSafely(person.photoUrl);
         const detection = await faceapi
           .detectSingleFace(img, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.35 }))
           .withFaceLandmarks()
@@ -388,7 +417,7 @@
     if (infoEl) {
       infoEl.textContent =
         `Registered Staff: ${data.staff.length} | Face Scan Ready: ${labeledDescriptors.length}` +
-        (failedCount ? ` | Skipped/CORS: ${failedCount}` : "");
+        (failedCount ? ` | Skipped: ${failedCount}` : "");
     }
   }
 
@@ -417,30 +446,30 @@
     return { width: w, height: h };
   }
 
+  async function getCameraStream() {
+    if (activeStream && activeStream.active) return activeStream;
+    try {
+      activeStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user" },
+        audio: false
+      });
+    } catch (frontErr) {
+      activeStream = await navigator.mediaDevices.getUserMedia({
+        video: true,
+        audio: false
+      });
+    }
+    return activeStream;
+  }
+
   async function startCameraOnly() {
     document.getElementById("camHelp").classList.add("hidden");
     const video = document.getElementById("video");
     const canvas = document.getElementById("overlay");
 
     try {
-      if (video.srcObject) {
-        video.srcObject.getTracks().forEach(t => t.stop());
-      }
       setStatus("Camera permission maangi ja rahi hai...");
-
-      let stream;
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "user" },
-          audio: false
-        });
-      } catch (frontErr) {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: true,
-          audio: false
-        });
-      }
-
+      const stream = await getCameraStream();
       video.srcObject = stream;
       await video.play();
       syncOverlaySize(video, canvas);
@@ -511,6 +540,19 @@
     }
   }
 
+  async function startAdminCamera() {
+    try {
+      const stream = await getCameraStream();
+      const adminVideo = document.getElementById("adminVideo");
+      adminVideo.srcObject = stream;
+      await adminVideo.play();
+      document.getElementById("adminCamWrap").classList.remove("hidden");
+    } catch (err) {
+      document.getElementById("enrollStatus").textContent = "Camera error: " + err.message;
+      document.getElementById("enrollStatus").style.color = "var(--danger)";
+    }
+  }
+
   async function initSystem() {
     try {
       await loadModelsAndStaff();
@@ -564,6 +606,7 @@
     });
   }
 
+  // WORKER LOGIN & CALENDAR
   async function workerLogin() {
     const empId = document.getElementById("loginEmpId").value.trim();
     const pin = document.getElementById("loginWorkerPin").value.trim();
@@ -661,23 +704,20 @@
     }
   }
 
+  // ADMIN LOGIN, ADD EMPLOYEE WITH FACE PHOTO & REPORT
   async function loadAdminReport() {
     const adminPin = document.getElementById("adminPinInput").value.trim();
     const statusBox = document.getElementById("adminErrorBox");
 
     if (!adminPin) {
-      if (statusBox) {
-        statusBox.textContent = "Kripya Admin PIN dalein.";
-        statusBox.classList.remove("hidden");
-      }
+      statusBox.textContent = "Kripya Admin PIN dalein.";
+      statusBox.classList.remove("hidden");
       return;
     }
 
     try {
-      if (statusBox) {
-        statusBox.textContent = "Admin data load ho raha hai...";
-        statusBox.classList.remove("hidden");
-      }
+      statusBox.textContent = "Admin data load ho raha hai...";
+      statusBox.classList.remove("hidden");
 
       const url = `${APPS_SCRIPT_URL}?action=adminData&adminPin=${encodeURIComponent(adminPin)}`;
       const res = await fetch(url);
@@ -687,23 +727,18 @@
         throw new Error(data.message || "Admin PIN galat hai ya data nahi mila.");
       }
 
-      if (statusBox) {
-        statusBox.textContent = "";
-        statusBox.classList.add("hidden");
-      }
+      statusBox.textContent = "";
+      statusBox.classList.add("hidden");
 
       currentAdminPin = adminPin;
       adminRecords = Array.isArray(data.records) ? data.records : [];
       document.getElementById("adminLoginBox").classList.add("hidden");
       document.getElementById("adminContent").classList.remove("hidden");
       renderAdminTable();
+      startAdminCamera();
     } catch (err) {
-      if (statusBox) {
-        statusBox.textContent = "Admin Error: " + err.message;
-        statusBox.classList.remove("hidden");
-      } else {
-        alert("Admin Error: " + err.message);
-      }
+      statusBox.textContent = "Admin Error: " + err.message;
+      statusBox.classList.remove("hidden");
     }
   }
 
@@ -732,13 +767,17 @@
     document.getElementById("enrollStatus").style.color = "var(--success)";
   }
 
-  function captureFaceFromCamera() {
-    const video = document.getElementById("video");
-    if (!video || !video.srcObject || video.readyState < 2 || !video.videoWidth) {
-      return alert("Pehle Face Scan tab mein camera chalu karein, phir Live Camera Se Photo Lein par click karein.");
+  async function captureFaceFromCamera() {
+    let adminVideo = document.getElementById("adminVideo");
+    if (!adminVideo || !adminVideo.srcObject || adminVideo.readyState < 2 || !adminVideo.videoWidth) {
+      await startAdminCamera();
+      adminVideo = document.getElementById("adminVideo");
+    }
+    if (!adminVideo || !adminVideo.videoWidth) {
+      return alert("Camera abhi ready nahi hai. 'Admin Camera Chalu Karein' par click karein ya gallery se photo chunein.");
     }
     const canvas = document.getElementById("captureCanvas");
-    drawCenterSquareToCanvas(video, video.videoWidth, video.videoHeight, canvas);
+    drawCenterSquareToCanvas(adminVideo, adminVideo.videoWidth, adminVideo.videoHeight, canvas);
     setCapturedPhoto(canvas.toDataURL("image/jpeg", 0.9));
   }
 
