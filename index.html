@@ -40,7 +40,7 @@
       margin-left: 6px;
     }
     .nav-btns button.active { background: #bae6fd; }
-    .container { max-width: 920px; margin: 18px auto; padding: 0 14px; }
+    .container { max-width: 960px; margin: 18px auto; padding: 0 14px; }
     .card {
       background: var(--card);
       border-radius: 10px;
@@ -57,9 +57,10 @@
       border-radius: 10px;
       overflow: hidden;
       background: #000;
+      min-height: 240px;
     }
-    video, canvas { width: 100%; display: block; }
-    canvas { position: absolute; top: 0; left: 0; }
+    video, canvas.overlay-canvas { width: 100%; display: block; }
+    canvas.overlay-canvas { position: absolute; top: 0; left: 0; }
     .status-box {
       margin-top: 12px;
       padding: 12px;
@@ -71,7 +72,17 @@
     }
     .status-box.ok { background: #dcfce7; color: #166534; }
     .status-box.err { background: #fee2e2; color: #991b1b; }
-    input, select, button.action {
+    .help-box {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 8px;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      color: #78350f;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    input, select, button.action, button.secondary {
       padding: 10px 12px;
       border-radius: 6px;
       border: 1px solid #cbd5e1;
@@ -85,7 +96,44 @@
       cursor: pointer;
     }
     button.action:hover { background: var(--primary-dark); }
+    button.secondary {
+      background: #e2e8f0;
+      color: #0f172a;
+      border: none;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .center-row { display: flex; justify-content: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
     .form-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+    .badge-bar {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      padding: 10px 12px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 14px;
+    }
+    .enroll-box {
+      border: 1px dashed #94a3b8;
+      border-radius: 10px;
+      padding: 14px;
+      background: #f8fafc;
+      margin-top: 18px;
+    }
+    .preview-img {
+      width: 120px;
+      height: 120px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 2px solid var(--primary);
+      display: block;
+      margin-top: 8px;
+    }
     .cal-grid {
       display: grid;
       grid-template-columns: repeat(7, 1fr);
@@ -132,32 +180,85 @@
     </p>
     <div class="video-wrap">
       <video id="video" autoplay muted playsinline></video>
-      <canvas id="overlay"></canvas>
+      <canvas id="overlay" class="overlay-canvas"></canvas>
     </div>
     <div id="scanStatus" class="status-box">AI models aur staff photos load ho rahe hain...</div>
-  </div>
-
-  <!-- TAB 2: WORKER PERSONAL CALENDAR -->
-  <div id="tab-calendar" class="card hidden">
-    <h2>Apni Attendance Calendar Dekhein</h2>
-    <div class="form-row">
-      <input type="text" id="calEmpId" placeholder="Worker ID (e.g. EMP01)" />
-      <input type="password" id="calPin" placeholder="Apna 4-digit PIN" />
-      <input type="month" id="calMonth" />
-      <button class="action" onclick="loadWorkerCalendar()">Calendar Dekhein</button>
+    <div class="center-row">
+      <button class="action" onclick="startCameraOnly()">Camera Retry / Permission Check</button>
     </div>
-    <div id="calInfo" style="font-weight:bold; margin-bottom:8px;"></div>
-    <div id="calContainer"></div>
+    <div id="camHelp" class="help-box hidden">
+      <b>Camera Permission Kaise On Karein:</b><br/>
+      1. Browser address bar ke left mein <b>Lock / Settings icon</b> par tap karein &gt; <b>Permissions / Site settings</b> &gt; <b>Camera</b> ko <b>Allow</b> karein.<br/>
+      2. Phone ki <b>Settings &gt; Apps &gt; Chrome &gt; Permissions &gt; Camera</b> mein <b>Allow only while using the app</b> chunein.<br/>
+      3. Agar link WhatsApp ya kisi in-app browser mein khula hai toh <b>Open in Chrome</b> karein.
+    </div>
   </div>
 
-  <!-- TAB 3: ADMIN SECTION -->
+  <!-- TAB 2: WORKER LOGIN & PERSONAL CALENDAR -->
+  <div id="tab-calendar" class="card hidden">
+    <h2>Worker Login & Apni Attendance Calendar</h2>
+
+    <div id="workerLoginBox" class="form-row">
+      <input type="text" id="loginEmpId" placeholder="Worker ID (e.g. EMP0001)" />
+      <input type="password" id="loginWorkerPin" placeholder="Apna 4-digit PIN" />
+      <button class="action" onclick="workerLogin()">Worker Login</button>
+    </div>
+
+    <div id="workerPanel" class="hidden">
+      <div class="badge-bar">
+        <span id="loggedWorkerInfo" style="font-weight:bold;"></span>
+        <button class="secondary" onclick="workerLogout()">Logout</button>
+      </div>
+      <div class="form-row">
+        <input type="month" id="calMonth" />
+        <button class="action" onclick="loadWorkerCalendar()">Calendar Dekhein</button>
+      </div>
+      <div id="calInfo" style="font-weight:bold; margin-bottom:8px;"></div>
+      <div id="calContainer"></div>
+    </div>
+  </div>
+
+  <!-- TAB 3: ADMIN LOGIN, ADD EMPLOYEE (LIVE FACE PHOTO) & REPORT -->
   <div id="tab-admin" class="card hidden">
     <h2>Admin Dashboard (Sirf Admin Ke Liye)</h2>
+
     <div id="adminLoginBox" class="form-row">
       <input type="password" id="adminPinInput" placeholder="Admin PIN dalein" />
-      <button class="action" onclick="loadAdminReport()">Login & Report Dekhein</button>
+      <button class="action" onclick="loadAdminReport()">Admin Login</button>
     </div>
+
     <div id="adminContent" class="hidden">
+      <div class="badge-bar">
+        <span><b>Admin Session Active</b></span>
+        <button class="secondary" onclick="adminLogout()">Admin Logout</button>
+      </div>
+
+      <!-- ADD NEW EMPLOYEE WITH FACE PHOTO -->
+      <div class="enroll-box">
+        <h3 style="margin-top:0;">Naya Employee Jodein & Face Photo Capture Karein</h3>
+        <div class="form-row">
+          <input type="text" id="newEmpId" placeholder="New Emp ID (e.g. EMP0002)" />
+          <input type="text" id="newEmpName" placeholder="Employee Ka Naam" />
+          <input type="text" id="newEmpDept" placeholder="Department (e.g. PACKING / SALE)" />
+          <input type="password" id="newEmpPin" placeholder="4-Digit Worker PIN" />
+        </div>
+
+        <div class="form-row">
+          <button type="button" class="action" onclick="captureFaceFromCamera()">Live Camera Se Photo Lein</button>
+          <input type="file" id="newEmpPhotoFile" accept="image/*" onchange="handlePhotoFileSelect(event)" />
+          <button type="button" class="action" style="background:var(--success);" onclick="submitNewEmployee()">Employee Save Karein</button>
+        </div>
+
+        <canvas id="captureCanvas" width="320" height="320" class="hidden"></canvas>
+        <div id="photoPreviewWrap" class="hidden">
+          <span style="font-size:12px; font-weight:bold;">Selected / Captured Face Photo:</span>
+          <img id="newEmpPhotoPreview" class="preview-img" alt="Face Preview" />
+        </div>
+        <div id="enrollStatus" style="margin-top:8px; font-weight:bold; font-size:13px;"></div>
+      </div>
+
+      <!-- ATTENDANCE REPORT TABLE -->
+      <h3 style="margin-top:22px;">Sabhi Employees Ki Attendance Report</h3>
       <div class="form-row">
         <input type="text" id="adminFilterDate" placeholder="Date filter (DD/MM/YYYY)" oninput="renderAdminTable()" />
         <select id="adminFilterShift" onchange="renderAdminTable()">
@@ -189,16 +290,18 @@
 </div>
 
 <script>
-  // APNA DEPLOYED GOOGLE APPS SCRIPT WEB APP URL YAHAN DALEIN
   const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzHeAvmO5xqYGI-7cTe8hM-rxhfeE9G7RzUpw6UWSTJikHOcSxy7PwwFtQSw2f_WsjCKw/exec";
-
   const MODEL_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/";
+
   let labeledDescriptors = [];
   let isProcessingAttendance = false;
   let blinkFrames = 0;
   let adminRecords = [];
+  let scanLoopStarted = false;
+  let currentAdminPin = "";
+  let loggedInWorker = null;
+  let capturedPhotoBase64 = "";
 
-  // Default current month for calendar input (YYYY-MM)
   const nowObj = new Date();
   document.getElementById("calMonth").value =
     nowObj.getFullYear() + "-" + String(nowObj.getMonth() + 1).padStart(2, "0");
@@ -217,7 +320,6 @@
     el.className = "status-box " + type;
   }
 
-  // Eye Aspect Ratio (EAR) for Liveness / Blink Detection
   function getEAR(eye) {
     const dist = (p1, p2) => Math.hypot(p1.x - p2.x, p1.y - p2.y);
     const v1 = dist(eye[1], eye[5]);
@@ -226,48 +328,84 @@
     return (v1 + v2) / (2.0 * h);
   }
 
-  async function initSystem() {
-    try {
-      await Promise.all([
-        faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL),
-        faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
-        faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
-      ]);
+  async function refreshFaceDescriptors() {
+    const res = await fetch(`${APPS_SCRIPT_URL}?action=staffList`);
+    const data = await res.json();
+    if (data.status !== "success") throw new Error("Staff list load nahi ho saki.");
 
-      setStatus("Staff photos load ho rahi hain...");
-      const res = await fetch(`${APPS_SCRIPT_URL}?action=staffList`);
-      const data = await res.json();
-      if (data.status !== "success") throw new Error("Staff list load nahi ho saki.");
-
-      labeledDescriptors = [];
-      for (const person of data.staff) {
-        try {
-          const img = await faceapi.fetchImage(person.photoUrl);
-          const detection = await faceapi
-            .detectSingleFace(img)
-            .withFaceLandmarks()
-            .withFaceDescriptor();
-          if (detection) {
-            const label = `${person.empId}::${person.name}`;
-            labeledDescriptors.push(new faceapi.LabeledFaceDescriptors(label, [detection.descriptor]));
-          }
-        } catch (e) {
-          console.warn("Photo skip:", person.name, e);
+    const nextDescriptors = [];
+    for (const person of data.staff) {
+      try {
+        const img = await faceapi.fetchImage(person.photoUrl);
+        const detection = await faceapi
+          .detectSingleFace(img)
+          .withFaceLandmarks()
+          .withFaceDescriptor();
+        if (detection) {
+          const label = `${person.empId}::${person.name}`;
+          nextDescriptors.push(new faceapi.LabeledFaceDescriptors(label, [detection.descriptor]));
         }
+      } catch (e) {
+        console.warn("Photo skip:", person.name, e);
+      }
+    }
+    labeledDescriptors = nextDescriptors;
+  }
+
+  async function loadModelsAndStaff() {
+    if (!window.faceapi) {
+      throw new Error("face-api.min.js load nahi hua. Repo mein face-api.min.js check karein.");
+    }
+
+    await Promise.all([
+      faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL),
+      faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+      faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+    ]);
+
+    setStatus("Staff photos load ho rahi hain...");
+    await refreshFaceDescriptors();
+  }
+
+  async function startCameraOnly() {
+    document.getElementById("camHelp").classList.add("hidden");
+    const video = document.getElementById("video");
+
+    try {
+      if (video.srcObject) {
+        video.srcObject.getTracks().forEach(t => t.stop());
+      }
+      setStatus("Camera permission maangi ja rahi hai...");
+
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "user" },
+          audio: false
+        });
+      } catch (frontErr) {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: true,
+          audio: false
+        });
       }
 
-      const video = document.getElementById("video");
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
       video.srcObject = stream;
+      await video.play();
 
-      video.addEventListener("play", () => {
-        const canvas = document.getElementById("overlay");
-        const displaySize = { width: video.clientWidth, height: video.clientHeight };
-        faceapi.matchDimensions(canvas, displaySize);
-        setStatus("Camera ready! Apna chehra camera ke saamne layein.");
+      const canvas = document.getElementById("overlay");
+      const displaySize = {
+        width: video.clientWidth || 440,
+        height: video.clientHeight || 300
+      };
+      faceapi.matchDimensions(canvas, displaySize);
+      setStatus("Camera ready! Apna chehra camera ke saamne layein.", "ok");
 
+      if (!scanLoopStarted) {
+        scanLoopStarted = true;
         setInterval(async () => {
           if (isProcessingAttendance || document.getElementById("tab-scan").classList.contains("hidden")) return;
+          if (!video.srcObject || video.paused || video.ended) return;
 
           const detections = await faceapi
             .detectAllFaces(video)
@@ -298,7 +436,6 @@
           const rightEAR = getEAR(landmarks.getRightEye());
           const avgEAR = (leftEAR + rightEAR) / 2.0;
 
-          // Blink detection threshold
           if (avgEAR < 0.23) {
             blinkFrames++;
           } else if (blinkFrames >= 1) {
@@ -310,8 +447,17 @@
             setStatus(`Pehchan ho gayi: ${name} (${empId}). Kripya aankh jhapkayein (Blink) taaki photo spoofing block ho sake.`);
           }
         }, 250);
-      });
+      }
+    } catch (err) {
+      setStatus("Camera Error: " + err.message, "err");
+      document.getElementById("camHelp").classList.remove("hidden");
+    }
+  }
 
+  async function initSystem() {
+    try {
+      await loadModelsAndStaff();
+      await startCameraOnly();
     } catch (err) {
       setStatus("Setup Error: " + err.message, "err");
     }
@@ -329,6 +475,7 @@
         async (pos) => {
           try {
             const payload = {
+              action: "markAttendance",
               empId: empId,
               name: name,
               lat: pos.coords.latitude,
@@ -360,17 +507,48 @@
     });
   }
 
-  // WORKER PERSONAL CALENDAR
+  // WORKER LOGIN & CALENDAR
+  async function workerLogin() {
+    const empId = document.getElementById("loginEmpId").value.trim();
+    const pin = document.getElementById("loginWorkerPin").value.trim();
+    if (!empId || !pin) return alert("Worker ID aur PIN dono dalein.");
+
+    const res = await fetch(
+      `${APPS_SCRIPT_URL}?action=workerLogin&empId=${encodeURIComponent(empId)}&pin=${encodeURIComponent(pin)}`
+    );
+    const data = await res.json();
+    if (data.status !== "success") {
+      return alert(data.message);
+    }
+
+    loggedInWorker = { empId: data.worker.empId, name: data.worker.name, dept: data.worker.dept, pin: pin };
+    document.getElementById("workerLoginBox").classList.add("hidden");
+    document.getElementById("workerPanel").classList.remove("hidden");
+    document.getElementById("loggedWorkerInfo").textContent =
+      `Logged in: ${loggedInWorker.name} (${loggedInWorker.empId}) — ${loggedInWorker.dept}`;
+    await loadWorkerCalendar();
+  }
+
+  function workerLogout() {
+    loggedInWorker = null;
+    document.getElementById("loginWorkerPin").value = "";
+    document.getElementById("workerPanel").classList.add("hidden");
+    document.getElementById("workerLoginBox").classList.remove("hidden");
+    document.getElementById("calContainer").innerHTML = "";
+    document.getElementById("calInfo").textContent = "";
+  }
+
   async function loadWorkerCalendar() {
-    const empId = document.getElementById("calEmpId").value.trim();
-    const pin = document.getElementById("calPin").value.trim();
-    const ym = document.getElementById("calMonth").value; // YYYY-MM
-    if (!empId || !ym) return alert("Worker ID aur Month chunein.");
+    if (!loggedInWorker) return alert("Pehle Worker Login karein.");
+    const ym = document.getElementById("calMonth").value;
+    if (!ym) return alert("Month chunein.");
 
     const [yyyy, mm] = ym.split("-");
     const queryMonth = `${mm}/${yyyy}`;
 
-    const res = await fetch(`${APPS_SCRIPT_URL}?action=workerCalendar&empId=${encodeURIComponent(empId)}&pin=${encodeURIComponent(pin)}&month=${encodeURIComponent(queryMonth)}`);
+    const res = await fetch(
+      `${APPS_SCRIPT_URL}?action=workerCalendar&empId=${encodeURIComponent(loggedInWorker.empId)}&pin=${encodeURIComponent(loggedInWorker.pin)}&month=${encodeURIComponent(queryMonth)}`
+    );
     const data = await res.json();
 
     if (data.status !== "success") {
@@ -382,7 +560,6 @@
     document.getElementById("calInfo").textContent =
       `Worker: ${data.worker.name} (${data.worker.empId}) | Mahina: ${mm}/${yyyy}`;
 
-    // Group logs by DD/MM/YYYY
     const dayMap = {};
     for (const item of data.logs) {
       if (!dayMap[item.date]) dayMap[item.date] = [];
@@ -420,7 +597,7 @@
     document.getElementById("calContainer").innerHTML = html;
   }
 
-  // ADMIN PANEL
+  // ADMIN LOGIN, ADD EMPLOYEE WITH FACE PHOTO & REPORT
   async function loadAdminReport() {
     const adminPin = document.getElementById("adminPinInput").value.trim();
     if (!adminPin) return alert("Admin PIN dalein.");
@@ -432,10 +609,114 @@
       return alert(data.message);
     }
 
+    currentAdminPin = adminPin;
     adminRecords = data.records || [];
     document.getElementById("adminLoginBox").classList.add("hidden");
     document.getElementById("adminContent").classList.remove("hidden");
     renderAdminTable();
+  }
+
+  function adminLogout() {
+    currentAdminPin = "";
+    document.getElementById("adminPinInput").value = "";
+    document.getElementById("adminContent").classList.add("hidden");
+    document.getElementById("adminLoginBox").classList.remove("hidden");
+  }
+
+  function setCapturedPhoto(dataUrl) {
+    capturedPhotoBase64 = dataUrl;
+    const img = document.getElementById("newEmpPhotoPreview");
+    img.src = dataUrl;
+    document.getElementById("photoPreviewWrap").classList.remove("hidden");
+    document.getElementById("enrollStatus").textContent = "Face photo ready hai.";
+    document.getElementById("enrollStatus").style.color = "var(--success)";
+  }
+
+  function captureFaceFromCamera() {
+    const video = document.getElementById("video");
+    if (!video || !video.srcObject || video.readyState < 2) {
+      return alert("Pehle Face Scan tab mein camera chalu karein, phir Live Camera Se Photo Lein par click karein.");
+    }
+    const canvas = document.getElementById("captureCanvas");
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    setCapturedPhoto(canvas.toDataURL("image/jpeg", 0.9));
+  }
+
+  function handlePhotoFileSelect(event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const img = new Image();
+      img.onload = function() {
+        const canvas = document.getElementById("captureCanvas");
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        setCapturedPhoto(canvas.toDataURL("image/jpeg", 0.9));
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  async function submitNewEmployee() {
+    if (!currentAdminPin) return alert("Pehle Admin Login karein.");
+
+    const empId = document.getElementById("newEmpId").value.trim();
+    const name = document.getElementById("newEmpName").value.trim();
+    const dept = document.getElementById("newEmpDept").value.trim();
+    const pin = document.getElementById("newEmpPin").value.trim();
+    const statusEl = document.getElementById("enrollStatus");
+
+    if (!empId || !name || !dept || !pin || !capturedPhotoBase64) {
+      statusEl.textContent = "Emp ID, Name, Department, PIN aur Face Photo sab bharna zaroori hai.";
+      statusEl.style.color = "var(--danger)";
+      return;
+    }
+
+    statusEl.textContent = "Employee aur face photo Google Drive/Sheet mein save ho rahe hain...";
+    statusEl.style.color = "var(--primary-dark)";
+
+    try {
+      const r = await fetch(APPS_SCRIPT_URL, {
+        method: "POST",
+        body: JSON.stringify({
+          action: "addEmployee",
+          adminPin: currentAdminPin,
+          empId: empId,
+          name: name,
+          dept: dept,
+          pin: pin,
+          photoBase64: capturedPhotoBase64
+        })
+      });
+      const result = await r.json();
+      if (result.status !== "success") {
+        statusEl.textContent = result.message;
+        statusEl.style.color = "var(--danger)";
+        return;
+      }
+
+      statusEl.textContent = result.message + " Face recognition list update ho rahi hai...";
+      statusEl.style.color = "var(--success)";
+
+      document.getElementById("newEmpId").value = "";
+      document.getElementById("newEmpName").value = "";
+      document.getElementById("newEmpDept").value = "";
+      document.getElementById("newEmpPin").value = "";
+      document.getElementById("newEmpPhotoFile").value = "";
+      capturedPhotoBase64 = "";
+      document.getElementById("photoPreviewWrap").classList.add("hidden");
+
+      if (window.faceapi) {
+        await refreshFaceDescriptors();
+        statusEl.textContent = result.message + " Ab yeh employee turant Face Scan kar sakta hai.";
+      }
+    } catch (err) {
+      statusEl.textContent = "Save Error: " + err.message;
+      statusEl.style.color = "var(--danger)";
+    }
   }
 
   function renderAdminTable() {
@@ -466,7 +747,7 @@
     }
   }
 
-  initSystem();
+  window.addEventListener("DOMContentLoaded", initSystem);
 </script>
 </body>
 </html>
