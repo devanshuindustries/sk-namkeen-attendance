@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SK Namkeen — Face Attendance System</title>
-  <script src="./face-api.min.js"></script>
+  <script src="./face-api.min.js" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.min.js';"></script>
   <style>
     :root {
       --primary: #0b4f8a;
@@ -27,17 +27,20 @@
       align-items: center;
       flex-wrap: wrap;
       gap: 10px;
+      position: relative;
+      z-index: 100;
     }
     header h1 { margin: 0; font-size: 18px; }
+    .nav-btns { display: flex; gap: 6px; flex-wrap: wrap; }
     .nav-btns button {
       background: #fff;
       color: var(--primary);
       border: none;
-      padding: 8px 12px;
+      padding: 9px 14px;
       border-radius: 6px;
       font-weight: bold;
       cursor: pointer;
-      margin-left: 6px;
+      touch-action: manipulation;
     }
     .nav-btns button.active { background: #bae6fd; }
     .container { max-width: 960px; margin: 18px auto; padding: 0 14px; }
@@ -48,7 +51,7 @@
       box-shadow: 0 2px 10px rgba(0,0,0,0.06);
       margin-bottom: 16px;
     }
-    .hidden { display: none; }
+    .hidden { display: none !important; }
     .video-wrap {
       position: relative;
       width: 100%;
@@ -60,7 +63,7 @@
       min-height: 240px;
     }
     video, canvas.overlay-canvas { width: 100%; display: block; }
-    canvas.overlay-canvas { position: absolute; top: 0; left: 0; }
+    canvas.overlay-canvas { position: absolute; top: 0; left: 0; pointer-events: none; }
     .status-box {
       margin-top: 12px;
       padding: 12px;
@@ -198,9 +201,9 @@
   <header>
     <h1>SK Namkeen — Attendance System</h1>
     <div class="nav-btns">
-      <button id="btnScan" class="active" onclick="showTab('scan')">Face Scan</button>
-      <button id="btnCalendar" onclick="showTab('calendar')">My Calendar</button>
-      <button id="btnAdmin" onclick="showTab('admin')">Admin</button>
+      <button type="button" id="btnScan" class="active" onclick="showTab('scan')">Face Scan</button>
+      <button type="button" id="btnCalendar" onclick="showTab('calendar')">My Calendar</button>
+      <button type="button" id="btnAdmin" onclick="showTab('admin')">Admin</button>
     </div>
   </header>
 
@@ -218,7 +221,7 @@
       <div id="scanStatus" class="status-box">AI models aur staff photos load ho rahe hain...</div>
       <div id="loadedFacesInfo" style="margin-top:8px; text-align:center; font-size:12px; color:#475569;"></div>
       <div class="center-row">
-        <button class="action" onclick="startCameraOnly()">Camera Retry / Permission Check</button>
+        <button type="button" class="action" onclick="startCameraOnly()">Camera Retry / Permission Check</button>
       </div>
       <div id="camHelp" class="help-box hidden">
         <b>Camera Permission Kaise On Karein:</b><br/>
@@ -234,16 +237,17 @@
       <div id="workerLoginBox" class="form-row">
         <input type="text" id="loginEmpId" placeholder="Worker ID (e.g. EMP0001)" />
         <input type="password" id="loginWorkerPin" placeholder="Apna 4-digit PIN" onkeydown="if(event.key==='Enter') workerLogin()" />
-        <button class="action" onclick="workerLogin()">Worker Login</button>
+        <button type="button" class="action" onclick="workerLogin()">Worker Login</button>
       </div>
+      <div id="workerStatusBox" class="status-box hidden" style="margin-bottom:12px;"></div>
       <div id="workerPanel" class="hidden">
         <div class="badge-bar">
           <span id="loggedWorkerInfo" style="font-weight:bold;"></span>
-          <button class="secondary" onclick="workerLogout()">Logout</button>
+          <button type="button" class="secondary" onclick="workerLogout()">Logout</button>
         </div>
         <div class="form-row">
           <input type="month" id="calMonth" />
-          <button class="action" onclick="loadWorkerCalendar()">Calendar Dekhein</button>
+          <button type="button" class="action" onclick="loadWorkerCalendar()">Calendar Dekhein</button>
         </div>
         <div id="calInfo" style="font-weight:bold; margin-bottom:8px;"></div>
         <div id="calContainer"></div>
@@ -255,14 +259,14 @@
       <h2>Admin Dashboard (Sirf Admin Ke Liye)</h2>
       <div id="adminLoginBox" class="form-row">
         <input type="password" id="adminPinInput" placeholder="Admin PIN dalein (e.g. SKN@2026)" onkeydown="if(event.key==='Enter') loadAdminReport()" />
-        <button class="action" onclick="loadAdminReport()">Admin Login</button>
+        <button type="button" class="action" onclick="loadAdminReport()">Admin Login</button>
       </div>
       <div id="adminErrorBox" class="status-box err hidden" style="margin-top:8px;"></div>
 
       <div id="adminContent" class="hidden">
         <div class="badge-bar">
           <span><b>Admin Session Active</b></span>
-          <button class="secondary" onclick="adminLogout()">Admin Logout</button>
+          <button type="button" class="secondary" onclick="adminLogout()">Admin Logout</button>
         </div>
 
         <!-- ADD NEW EMPLOYEE WITH FACE PHOTO -->
@@ -340,20 +344,25 @@
     document.getElementById("calMonth").value = nowObj.getFullYear() + "-" + String(nowObj.getMonth() + 1).padStart(2, "0");
 
     function showTab(tabName) {
-      ["scan", "calendar", "admin"].forEach(t => {
-        document.getElementById("tab-" + t).classList.toggle("hidden", t !== tabName);
+      const tabs = ["scan", "calendar", "admin"];
+      tabs.forEach(t => {
+        const panel = document.getElementById("tab-" + t);
+        if (panel) panel.classList.toggle("hidden", t !== tabName);
         const btnId = "btn" + t.charAt(0).toUpperCase() + t.slice(1);
-        document.getElementById(btnId).classList.toggle("active", t === tabName);
+        const btn = document.getElementById(btnId);
+        if (btn) btn.classList.toggle("active", t === tabName);
       });
+
       if (tabName === "scan") {
-        startCameraOnly();
+        setTimeout(() => startCameraOnly(), 100);
       } else if (tabName === "admin" && currentAdminPin) {
-        startAdminCamera();
+        setTimeout(() => startAdminCamera(), 100);
       }
     }
 
     function setStatus(msg, type = "") {
       const el = document.getElementById("scanStatus");
+      if (!el) return;
       el.textContent = msg;
       el.className = "status-box " + type;
     }
@@ -436,7 +445,7 @@
 
     async function loadModelsAndStaff() {
       if (!window.faceapi) {
-        throw new Error("face-api.min.js load nahi hua. Repo mein face-api.min.js check karein.");
+        throw new Error("face-api.js load nahi hua. Internet connection check karein.");
       }
       await Promise.all([
         faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL),
@@ -631,197 +640,3 @@
 
     // WORKER LOGIN & CALENDAR
     async function workerLogin() {
-      const empId = document.getElementById("loginEmpId").value.trim();
-      const pin = document.getElementById("loginWorkerPin").value.trim();
-      if (!empId || !pin) return alert("Worker ID aur PIN dono dalein.");
-
-      try {
-        const res = await fetch(
-          `${APPS_SCRIPT_URL}?action=workerLogin&empId=${encodeURIComponent(empId)}&pin=${encodeURIComponent(pin)}`
-        );
-        const data = await parseJsonSafe(res);
-        if (data.status !== "success") {
-          return alert(data.message);
-        }
-
-        loggedInWorker = {
-          empId: data.worker.empId,
-          name: data.worker.name,
-          dept: data.worker.dept,
-          pin: pin
-        };
-
-        document.getElementById("workerLoginBox").classList.add("hidden");
-        document.getElementById("workerPanel").classList.remove("hidden");
-        document.getElementById("loggedWorkerInfo").textContent =
-          `Logged in: ${loggedInWorker.name} (${loggedInWorker.empId}) — ${loggedInWorker.dept}`;
-
-        await loadWorkerCalendar();
-      } catch (err) {
-        alert("Login Error: " + err.message);
-      }
-    }
-
-    function workerLogout() {
-      loggedInWorker = null;
-      document.getElementById("loginWorkerPin").value = "";
-      document.getElementById("workerPanel").classList.add("hidden");
-      document.getElementById("workerLoginBox").classList.remove("hidden");
-      document.getElementById("calContainer").innerHTML = "";
-      document.getElementById("calInfo").textContent = "";
-    }
-
-    async function loadWorkerCalendar() {
-      if (!loggedInWorker) return alert("Pehle Worker Login karein.");
-      const ym = document.getElementById("calMonth").value;
-      if (!ym) return alert("Month chunein.");
-
-      const [yyyy, mm] = ym.split("-");
-      const queryMonth = `${mm}/${yyyy}`;
-
-      try {
-        const res = await fetch(
-          `${APPS_SCRIPT_URL}?action=workerCalendar&empId=${encodeURIComponent(loggedInWorker.empId)}&pin=${encodeURIComponent(loggedInWorker.pin)}&month=${encodeURIComponent(queryMonth)}`
-        );
-        const data = await parseJsonSafe(res);
-        if (data.status !== "success") {
-          document.getElementById("calInfo").innerHTML = `<span style="color:var(--danger)">${data.message}</span>`;
-          document.getElementById("calContainer").innerHTML = "";
-          return;
-        }
-
-        document.getElementById("calInfo").textContent =
-          `Worker: ${data.worker.name} (${data.worker.empId}) | Mahina: ${mm}/${yyyy}`;
-
-        const dayMap = {};
-        for (const item of data.logs) {
-          if (!dayMap[item.date]) dayMap[item.date] = [];
-          dayMap[item.date].push(item);
-        }
-
-        const daysInMonth = new Date(parseInt(yyyy, 10), parseInt(mm, 10), 0).getDate();
-        let html = `<div class="cal-grid">`;
-        ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].forEach(d => {
-          html += `<div class="cal-head">${d}</div>`;
-        });
-
-        const firstDayIdx = new Date(parseInt(yyyy, 10), parseInt(mm, 10) - 1, 1).getDay();
-        for (let b = 0; b < firstDayIdx; b++) html += `<div></div>`;
-
-        for (let d = 1; d <= daysInMonth; d++) {
-          const dd = String(d).padStart(2, "0");
-          const dateStr = `${dd}/${mm}/${yyyy}`;
-          const entries = dayMap[dateStr] || [];
-          const hasIn = entries.some(e => e.status === "IN");
-          const hasOut = entries.some(e => e.status === "OUT");
-
-          let cls = "absent";
-          let badge = "A";
-          if (hasIn && hasOut) {
-            cls = "present";
-            badge = "P (IN+OUT)";
-          } else if (entries.length > 0) {
-            cls = "partial";
-            badge = entries.map(x => x.status).join("/");
-          }
-
-          html += `<div class="cal-day ${cls}">
-            <div><b>${dd}</b></div>
-            <div style="margin-top:4px; font-weight:bold;">${badge}</div>
-          </div>`;
-        }
-        html += `</div>`;
-        document.getElementById("calContainer").innerHTML = html;
-      } catch (err) {
-        document.getElementById("calInfo").innerHTML = `<span style="color:var(--danger)">${err.message}</span>`;
-      }
-    }
-
-    // ADMIN LOGIN, ADD EMPLOYEE WITH FACE PHOTO & REPORT
-    async function loadAdminReport() {
-      const adminPin = document.getElementById("adminPinInput").value.trim();
-      const statusBox = document.getElementById("adminErrorBox");
-      if (!adminPin) {
-        statusBox.textContent = "Kripya Admin PIN dalein.";
-        statusBox.classList.remove("hidden");
-        return;
-      }
-
-      try {
-        statusBox.textContent = "Admin data load ho raha hai...";
-        statusBox.classList.remove("hidden");
-
-        const url = `${APPS_SCRIPT_URL}?action=adminData&adminPin=${encodeURIComponent(adminPin)}`;
-        const res = await fetch(url);
-        const data = await parseJsonSafe(res);
-
-        if (data.status !== "success") {
-          throw new Error(data.message || "Admin PIN galat hai ya data nahi mila.");
-        }
-
-        statusBox.textContent = "";
-        statusBox.classList.add("hidden");
-        currentAdminPin = adminPin;
-        adminRecords = Array.isArray(data.records) ? data.records : [];
-
-        document.getElementById("adminLoginBox").classList.add("hidden");
-        document.getElementById("adminContent").classList.remove("hidden");
-        renderAdminTable();
-        startAdminCamera();
-      } catch (err) {
-        statusBox.textContent = "Admin Error: " + err.message;
-        statusBox.classList.remove("hidden");
-      }
-    }
-
-    function adminLogout() {
-      currentAdminPin = "";
-      document.getElementById("adminPinInput").value = "";
-      document.getElementById("adminContent").classList.add("hidden");
-      document.getElementById("adminLoginBox").classList.remove("hidden");
-    }
-
-    function drawCenterSquareToCanvas(source, srcW, srcH, canvas) {
-      const ctx = canvas.getContext("2d");
-      const size = Math.min(srcW, srcH);
-      const sx = Math.max(0, (srcW - size) / 2);
-      const sy = Math.max(0, (srcH - size) / 2);
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(source, sx, sy, size, size, 0, 0, canvas.width, canvas.height);
-    }
-
-    function setCapturedPhoto(dataUrl) {
-      capturedPhotoBase64 = dataUrl;
-      const img = document.getElementById("newEmpPhotoPreview");
-      img.src = dataUrl;
-      document.getElementById("photoPreviewWrap").classList.remove("hidden");
-      document.getElementById("enrollStatus").textContent = "Face photo ready hai.";
-      document.getElementById("enrollStatus").style.color = "var(--success)";
-    }
-
-    async function captureFaceFromCamera() {
-      let adminVideo = document.getElementById("adminVideo");
-      if (!adminVideo || !adminVideo.srcObject || adminVideo.readyState < 2 || !adminVideo.videoWidth) {
-        await startAdminCamera();
-        adminVideo = document.getElementById("adminVideo");
-      }
-      if (!adminVideo || !adminVideo.videoWidth) {
-        return alert("Camera abhi ready nahi hai. 'Admin Camera Chalu Karein' par click karein ya gallery se photo chunein.");
-      }
-      const canvas = document.getElementById("captureCanvas");
-      drawCenterSquareToCanvas(adminVideo, adminVideo.videoWidth, adminVideo.videoHeight, canvas);
-      setCapturedPhoto(canvas.toDataURL("image/jpeg", 0.9));
-    }
-
-    function handlePhotoFileSelect(event) {
-      const file = event.target.files && event.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        const img = new Image();
-        img.onload = function() {
-          const canvas = document.getElementById("captureCanvas");
-          drawCenterSquareToCanvas(img, img.naturalWidth || img.width, img.naturalHeight || img.height, canvas);
-          setCapturedPhoto(canvas.toDataURL("image/jpeg", 0.9));
-        };
-        img.src = e.target.result;
