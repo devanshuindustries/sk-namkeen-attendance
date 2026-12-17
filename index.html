@@ -341,6 +341,7 @@
   const MODEL_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/";
 
   let labeledDescriptors = [];
+  let faceMatcher = null;
   let isProcessingAttendance = false;
   let blinkFrames = 0;
   let blinkCandidateLabel = "";
@@ -469,6 +470,7 @@
     }
 
     labeledDescriptors = nextDescriptors;
+    faceMatcher = labeledDescriptors.length ? new faceapi.FaceMatcher(labeledDescriptors, 0.6) : null;
     const infoEl = document.getElementById("loadedFacesInfo");
     if (infoEl) {
       infoEl.textContent =
@@ -510,7 +512,12 @@
     }
     try {
       activeStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "user" },
+        video: {
+          facingMode: { ideal: "user" },
+          width: { ideal: 640 },
+          height: { ideal: 480 },
+          frameRate: { ideal: 24, max: 30 }
+        },
         audio: false
       });
     } catch (frontErr) {
@@ -556,7 +563,7 @@
 
             const displaySize = syncOverlaySize(video, canvas);
             const detections = await faceapi
-              .detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.4 }))
+              .detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.4 }))
               .withFaceLandmarks();
 
             const resized = faceapi.resizeResults(detections, displaySize);
@@ -605,17 +612,17 @@
             openEyeRatio = openEyeRatio ? openEyeRatio * 0.85 + avgEAR * 0.15 : avgEAR;
 
             const shouldMatchFace = !matchedFaceLabel ||
-              (blinkFrames && Date.now() - lastDescriptorAttemptAt >= 400) ||
+              (blinkFrames && Date.now() - lastDescriptorAttemptAt >= 100) ||
               Date.now() - lastFaceMatchAt > 15000;
-            if (shouldMatchFace && Date.now() - lastDescriptorAttemptAt >= 400) {
+            if (shouldMatchFace && Date.now() - lastDescriptorAttemptAt >= 100) {
               lastDescriptorAttemptAt = Date.now();
               const verifiedFaces = await faceapi
-                .detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.4 }))
+                .detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.4 }))
                 .withFaceLandmarks()
                 .withFaceDescriptors();
               const verifiedFace = verifiedFaces[0];
-              const best = verifiedFace
-                ? new faceapi.FaceMatcher(labeledDescriptors, 0.6).findBestMatch(verifiedFace.descriptor)
+              const best = verifiedFace && faceMatcher
+                ? faceMatcher.findBestMatch(verifiedFace.descriptor)
                 : { label: "unknown" };
 
               if (best.label === "unknown") {
@@ -687,7 +694,7 @@
           } finally {
             scanFrameInProgress = false;
           }
-        }, 150);
+        }, 100);
       }
     } catch (err) {
       const message = err.name === "NotAllowedError" || err.name === "PermissionDeniedError"
