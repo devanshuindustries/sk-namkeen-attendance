@@ -321,6 +321,9 @@
   let blinkCandidateLabel = "";
   let blinkClosedAt = 0;
   let openEyeRatio = 0;
+  let matchedFaceLabel = "";
+  let lastFaceMatchAt = 0;
+  let lastDescriptorAttemptAt = 0;
   let scanFrameInProgress = false;
   let adminRecords = [];
   let scanLoopStarted = false;
@@ -442,6 +445,7 @@
 
     await Promise.all([
       faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL),
+      faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
       faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
       faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
     ]);
@@ -506,9 +510,8 @@
 
             const displaySize = syncOverlaySize(video, canvas);
             const detections = await faceapi
-              .detectAllFaces(video, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.4 }))
-              .withFaceLandmarks()
-              .withFaceDescriptors();
+              .detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.4 }))
+              .withFaceLandmarks();
 
             const resized = faceapi.resizeResults(detections, displaySize);
             const ctx = canvas.getContext("2d");
@@ -519,6 +522,10 @@
                 blinkFrames = 0;
                 blinkCandidateLabel = "";
                 blinkClosedAt = 0;
+              }
+              if (!blinkFrames && Date.now() - lastFaceMatchAt > 2000) {
+                matchedFaceLabel = "";
+                lastFaceMatchAt = 0;
               }
               return;
             }
@@ -533,20 +540,15 @@
             const leftEAR = getEAR(landmarks.getLeftEye());
             const rightEAR = getEAR(landmarks.getRightEye());
             const avgEAR = (leftEAR + rightEAR) / 2.0;
-            const matcher = new faceapi.FaceMatcher(labeledDescriptors, 0.6);
-            const best = matcher.findBestMatch(face.descriptor);
-            if (!blinkFrames && best.label !== "unknown" && best.label !== blinkCandidateLabel) {
-              openEyeRatio = avgEAR;
-            }
             const blinkThreshold = openEyeRatio ? Math.max(0.12, openEyeRatio * 0.72) : 0.24;
 
             if (avgEAR < blinkThreshold) {
               if (!blinkCandidateLabel) {
-                if (best.label === "unknown") {
+                if (!matchedFaceLabel) {
                   setStatus("Chehra pehchanne ke liye seedha camera mein dekhein.", "err");
                   return;
                 }
-                blinkCandidateLabel = best.label;
+                blinkCandidateLabel = matchedFaceLabel;
               }
               if (!blinkFrames) blinkClosedAt = Date.now();
               blinkFrames = 1;
@@ -556,34 +558,74 @@
 
             openEyeRatio = openEyeRatio ? openEyeRatio * 0.85 + avgEAR * 0.15 : avgEAR;
 
-            if (best.label === "unknown") {
-              if (blinkFrames && Date.now() - blinkClosedAt <= 2000) {
-                setStatus("Blink detect hua. Chehra dobara match ho raha hai — seedha camera mein dekhein.");
+            const shouldMatchFace = !matchedFaceLabel ||
+              (blinkFrames && Date.now() - lastDescriptorAttemptAt >= 400) ||
+              Date.now() - lastFaceMatchAt > 15000;
+            if (shouldMatchFace && Date.now() - lastDescriptorAttemptAt >= 400) {
+              lastDescriptorAttemptAt = Date.now();
+              const verifiedFaces = await faceapi
+                .detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.4 }))
+                .withFaceLandmarks()
+                .withFaceDescriptors();
+              const verifiedFace = verifiedFaces[0];
+              const best = verifiedFace
+                ? new faceapi.FaceMatcher(labeledDescriptors, 0.6).findBestMatch(verifiedFace.descriptor)
+                : { label: "unknown" };
+
+              if (best.label === "unknown") {
+                if (blinkFrames && Date.now() - blinkClosedAt <= 2000) {
+                  setStatus("Blink detect hua. Chehra dobara match ho raha hai — seedha camera mein dekhein.");
+                  return;
+                }
+                matchedFaceLabel = "";
+                lastFaceMatchAt = 0;
+                blinkFrames = 0;
+                blinkCandidateLabel = "";
+                blinkClosedAt = 0;
+                setStatus("Chehra match nahi hua. Kripya seedha aur roshni mein dekhein.", "err");
                 return;
               }
-              blinkFrames = 0;
-              blinkCandidateLabel = "";
-              blinkClosedAt = 0;
-              setStatus("Chehra match nahi hua. Kripya seedha aur roshni mein dekhein.", "err");
+
+              lastFaceMatchAt = Date.now();
+              if (blinkFrames && best.label === blinkCandidateLabel) {
+                const [empId, name] = best.label.split("::");
+                matchedFaceLabel = best.label;
+                blinkFrames = 0;
+                blinkCandidateLabel = "";
+                blinkClosedAt = 0;
+                isProcessingAttendance = true;
+                setStatus(`${name} (${empId}) — Blink verified! Location le kar attendance save ho rahi hai...`);
+                await markAttendance(empId, name);
+                return;
+              }
+
+              if (blinkFrames) {
+                blinkFrames = 0;
+                blinkCandidateLabel = "";
+                blinkClosedAt = 0;
+              }
+              matchedFaceLabel = best.label;
+              const [, name] = best.label.split("::");
+              setStatus(`Pehchan ho gayi: ${name}. Bas ek baar jaldi se palak jhapkayein (EAR ${avgEAR.toFixed(2)}).`);
               return;
             }
 
-            if (blinkFrames && best.label === blinkCandidateLabel) {
-              const [empId, name] = best.label.split("::");
-              blinkFrames = 0;
-              blinkCandidateLabel = "";
-              blinkClosedAt = 0;
-              isProcessingAttendance = true;
-              setStatus(`${name} (${empId}) — Blink verified! Location le kar attendance save ho rahi hai...`);
-              await markAttendance(empId, name);
+            if (!matchedFaceLabel) {
+              setStatus("Chehra pehchana ja raha hai — seedha camera mein dekhein.");
               return;
             }
 
-            blinkFrames = 0;
-            blinkClosedAt = 0;
-            blinkCandidateLabel = best.label;
-            const [, name] = best.label.split("::");
-            setStatus(`Pehchan ho gayi: ${name}. Bas ek baar jaldi se palak jhapkayein — aankhein band karke rukna nahi (EAR ${avgEAR.toFixed(2)}).`);
+            if (blinkFrames && Date.now() - blinkClosedAt > 2000) {
+              blinkFrames = 0;
+              blinkCandidateLabel = "";
+              blinkClosedAt = 0;
+            }
+            if (blinkFrames) {
+              setStatus("Blink detect hua — chehra confirm ho raha hai. Seedha camera mein dekhein.");
+              return;
+            }
+            const [, name] = matchedFaceLabel.split("::");
+            setStatus(`Pehchan ho gayi: ${name}. Bas ek baar jaldi se palak jhapkayein (EAR ${avgEAR.toFixed(2)}).`);
           } catch (err) {
             setStatus("Face scan error: " + err.message, "err");
           } finally {
