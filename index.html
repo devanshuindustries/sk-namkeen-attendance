@@ -256,7 +256,8 @@
       </div>
 
       <!-- ADD NEW EMPLOYEE WITH FACE PHOTO -->
-      <div class="enroll-box">
+      <button type="button" class="action" style="margin-bottom:14px;" onclick="toggleEmployeeForm()">Naya Employee Jodein</button>
+      <div id="employeeForm" class="enroll-box hidden">
         <h3 style="margin-top:0;">Naya Employee Jodein & Face Photo Capture Karein</h3>
         <div class="form-row">
           <input type="text" id="newEmpId" placeholder="New Emp ID (e.g. EMP0002)" />
@@ -288,14 +289,15 @@
       <h3 style="margin-top:22px;">Sabhi Employees Ki Attendance Report</h3>
       <div class="form-row">
         <input type="text" id="adminFilterEmpId" placeholder="Employee ID" oninput="renderAdminTable()" />
-        <input type="month" id="adminFilterMonth" aria-label="Filter by month" onchange="renderAdminTable()" />
-        <input type="date" id="adminFilterDate" aria-label="Filter by date" onchange="renderAdminTable()" />
+        <label>From <input type="date" id="adminFilterStartDate" aria-label="Start date" onchange="renderAdminTable()" /></label>
+        <label>To <input type="date" id="adminFilterEndDate" aria-label="End date" onchange="renderAdminTable()" /></label>
         <select id="adminFilterShift" onchange="renderAdminTable()">
           <option value="">All Shifts</option>
           <option value="DAY">DAY Shift</option>
           <option value="NIGHT">NIGHT Shift</option>
         </select>
       </div>
+      <div id="adminReportInfo" class="status-box hidden"></div>
       <div class="table-wrap">
         <table>
           <thead>
@@ -311,6 +313,20 @@
             </tr>
           </thead>
           <tbody id="adminTableBody"></tbody>
+        </table>
+      </div>
+
+      <h3 style="margin-top:22px;">Month-wise Present / Absent Report</h3>
+      <div class="form-row">
+        <label>Month <input type="month" id="adminSummaryMonth" onchange="renderMonthlySummary()" /></label>
+      </div>
+      <div id="adminSummaryInfo" class="status-box hidden"></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Emp ID</th><th>Name</th><th>Total Present</th><th>Total Absent</th></tr>
+          </thead>
+          <tbody id="adminSummaryBody"></tbody>
         </table>
       </div>
     </div>
@@ -333,6 +349,8 @@
   let lastDescriptorAttemptAt = 0;
   let scanFrameInProgress = false;
   let adminRecords = [];
+  let employeeRoster = [];
+  let adminSummaryError = "";
   let scanLoopStarted = false;
   let currentAdminPin = "";
   let loggedInWorker = null;
@@ -341,8 +359,10 @@
   let activeStream = null;
 
   const nowObj = new Date();
-  document.getElementById("calMonth").value =
+  const currentMonthValue =
     nowObj.getFullYear() + "-" + String(nowObj.getMonth() + 1).padStart(2, "0");
+  document.getElementById("calMonth").value = currentMonthValue;
+  document.getElementById("adminSummaryMonth").value = currentMonthValue;
 
   function showTab(tabName) {
     const tabs = ["employee", "admin"];
@@ -356,8 +376,6 @@
 
     if (tabName === "employee" && loggedInWorker) {
       setTimeout(() => startCameraOnly(), 100);
-    } else if (tabName === "admin" && currentAdminPin) {
-      setTimeout(() => startAdminCamera(), 100);
     }
   }
 
@@ -409,15 +427,26 @@
     }
   }
 
-  async function refreshFaceDescriptors() {
+  async function loadEmployeeRoster() {
     const res = await fetch(`${APPS_SCRIPT_URL}?action=staffList`);
     const data = await parseJsonSafe(res);
-    if (data.status !== "success") throw new Error("Staff list load nahi ho saki.");
+    if (data.status !== "success" || !Array.isArray(data.staff)) {
+      throw new Error(data.message || "Employee list load nahi ho saki.");
+    }
+    employeeRoster = data.staff.map(person => ({
+      empId: String(person.empId || ""),
+      name: String(person.name || ""),
+      photoUrl: person.photoUrl
+    })).filter(person => person.empId);
+  }
+
+  async function refreshFaceDescriptors() {
+    await loadEmployeeRoster();
 
     const nextDescriptors = [];
     let failedCount = 0;
 
-    for (const person of data.staff) {
+    for (const person of employeeRoster) {
       try {
         const img = await loadStaffImageSafely(person.photoUrl);
         const detection = await faceapi
@@ -441,7 +470,7 @@
     const infoEl = document.getElementById("loadedFacesInfo");
     if (infoEl) {
       infoEl.textContent =
-        `Registered Staff: ${data.staff.length} | Face Scan Ready: ${labeledDescriptors.length}` +
+        `Registered Staff: ${employeeRoster.length} | Face Scan Ready: ${labeledDescriptors.length}` +
         (failedCount ? ` | Skipped: ${failedCount}` : "");
     }
   }
@@ -905,10 +934,16 @@
 
       currentAdminPin = adminPin;
       adminRecords = Array.isArray(data.records) ? data.records : [];
+      try {
+        await loadEmployeeRoster();
+        adminSummaryError = "";
+      } catch (rosterError) {
+        adminSummaryError = rosterError.message;
+      }
       document.getElementById("adminLoginBox").classList.add("hidden");
       document.getElementById("adminContent").classList.remove("hidden");
       renderAdminTable();
-      startAdminCamera();
+      renderMonthlySummary();
     } catch (err) {
       statusBox.textContent = "Admin Error: " + err.message;
       statusBox.classList.remove("hidden");
@@ -920,6 +955,11 @@
     document.getElementById("adminPinInput").value = "";
     document.getElementById("adminContent").classList.add("hidden");
     document.getElementById("adminLoginBox").classList.remove("hidden");
+    document.getElementById("employeeForm").classList.add("hidden");
+  }
+
+  function toggleEmployeeForm() {
+    document.getElementById("employeeForm").classList.toggle("hidden");
   }
 
   function drawCenterSquareToCanvas(source, srcW, srcH, canvas) {
@@ -1021,6 +1061,7 @@
 
       if (window.faceapi) {
         await refreshFaceDescriptors();
+        renderMonthlySummary();
         statusEl.textContent = result.message + " Ab yeh employee turant Face Scan kar sakta hai.";
       }
     } catch (err) {
@@ -1029,24 +1070,42 @@
     }
   }
 
+  function attendanceDateToIso(value) {
+    const text = String(value || "").trim();
+    const dayFirst = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (dayFirst) {
+      return `${dayFirst[3]}-${dayFirst[2].padStart(2, "0")}-${dayFirst[1].padStart(2, "0")}`;
+    }
+    const isoDate = text.match(/^(\d{4}-\d{2}-\d{2})/);
+    return isoDate ? isoDate[1] : "";
+  }
+
   function renderAdminTable() {
     const fEmpId = document.getElementById("adminFilterEmpId").value.trim().toLowerCase();
-    const fMonth = document.getElementById("adminFilterMonth").value;
-    const fDate = document.getElementById("adminFilterDate").value;
+    const startDate = document.getElementById("adminFilterStartDate").value;
+    const endDate = document.getElementById("adminFilterEndDate").value;
     const fShift = document.getElementById("adminFilterShift").value;
     const tbody = document.getElementById("adminTableBody");
+    const info = document.getElementById("adminReportInfo");
     tbody.innerHTML = "";
 
+    if (startDate && endDate && startDate > endDate) {
+      info.textContent = "Date range galat hai: From date, To date se pehle honi chahiye.";
+      info.classList.remove("hidden");
+      info.classList.add("err");
+      return;
+    }
+    info.textContent = "";
+    info.classList.add("hidden");
+    info.classList.remove("err");
+
     const filtered = adminRecords.filter(r => {
-      const dateParts = String(r.date || "").split("/");
-      const recordDate = dateParts.length === 3
-        ? `${dateParts[2]}-${dateParts[1].padStart(2, "0")}-${dateParts[0].padStart(2, "0")}`
-        : String(r.date || "").slice(0, 10);
+      const recordDate = attendanceDateToIso(r.date);
       const matchEmployee = !fEmpId || String(r.empId).toLowerCase().includes(fEmpId);
-      const matchMonth = !fMonth || recordDate.slice(0, 7) === fMonth;
-      const matchDate = !fDate || recordDate === fDate;
+      const matchStart = !startDate || recordDate >= startDate;
+      const matchEnd = !endDate || recordDate <= endDate;
       const matchShift = !fShift || r.shift === fShift;
-      return matchEmployee && matchMonth && matchDate && matchShift;
+      return matchEmployee && matchStart && matchEnd && matchShift;
     });
 
     for (const r of filtered) {
@@ -1062,6 +1121,63 @@
         <td><a href="${r.mapLink}" target="_blank">Map</a></td>
       `;
       tbody.appendChild(tr);
+    }
+  }
+
+  function renderMonthlySummary() {
+    const monthValue = document.getElementById("adminSummaryMonth").value;
+    const tbody = document.getElementById("adminSummaryBody");
+    const info = document.getElementById("adminSummaryInfo");
+    tbody.innerHTML = "";
+    info.textContent = "";
+    info.classList.add("hidden");
+    info.classList.remove("err");
+
+    if (!monthValue) return;
+    if (adminSummaryError) {
+      info.textContent = `Employee list load nahi hui; total report adhuri ho sakti hai. ${adminSummaryError}`;
+      info.classList.remove("hidden");
+      info.classList.add("err");
+    }
+
+    const [yearText, monthText] = monthValue.split("-");
+    const year = Number(yearText);
+    const month = Number(monthText);
+    const daysInMonth = new Date(year, month, 0).getDate();
+    const today = new Date();
+    const currentMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
+    const reportDays = monthValue === currentMonth
+      ? today.getDate()
+      : monthValue > currentMonth ? 0 : daysInMonth;
+    const employees = new Map(employeeRoster.map(person => [person.empId, person.name]));
+    for (const record of adminRecords) {
+      const empId = String(record.empId || "");
+      if (empId && !employees.has(empId)) employees.set(empId, String(record.name || ""));
+    }
+
+    const presentDays = new Map();
+    for (const record of adminRecords) {
+      const empId = String(record.empId || "");
+      const date = attendanceDateToIso(record.date);
+      if (!empId || !date || date.slice(0, 7) !== monthValue) continue;
+      if (!presentDays.has(empId)) presentDays.set(empId, new Set());
+      presentDays.get(empId).add(date);
+    }
+
+    for (const [empId, name] of [...employees.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+      const present = Math.min(presentDays.get(empId)?.size || 0, reportDays);
+      const row = document.createElement("tr");
+      for (const value of [empId, name, present, reportDays - present]) {
+        const cell = document.createElement("td");
+        cell.textContent = String(value);
+        row.appendChild(cell);
+      }
+      tbody.appendChild(row);
+    }
+
+    if (!employees.size && !adminSummaryError) {
+      info.textContent = "Is month ke liye koi employee nahi mila.";
+      info.classList.remove("hidden");
     }
   }
 
