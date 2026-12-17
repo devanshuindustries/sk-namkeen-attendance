@@ -218,10 +218,14 @@
           <button type="button" class="action" onclick="startCameraOnly()">Camera Retry / Permission Check</button>
         </div>
         <div id="camHelp" class="help-box hidden">
-          <b>Camera Permission Kaise On Karein:</b><br/>
-          1. Browser address bar ke left mein <b>Lock / Settings icon</b> par tap karein &gt; <b>Permissions / Site settings</b> &gt; <b>Camera</b> ko <b>Allow</b> karein.<br/>
-          2. Phone ki <b>Settings &gt; Apps &gt; Chrome &gt; Permissions &gt; Camera</b> mein <b>Allow only while using the app</b> chunein.<br/>
-          3. Agar link WhatsApp ya kisi in-app browser mein khula hai toh <b>Open in Chrome</b> karein.
+          <b>Camera permission allow karein:</b><br/>
+          1. Permission popup aaye to <b>Allow</b> dabayein. Agar pehle Block kiya hai, address bar ke lock/settings icon &gt; <b>Site settings</b> &gt; <b>Camera</b> &gt; <b>Allow</b> karein.<br/>
+          2. Phone Settings &gt; Apps &gt; Chrome &gt; Permissions &gt; Camera mein <b>Allow</b> chunein.<br/>
+          3. Agar link WhatsApp/in-app browser mein khula hai, <b>Open in Chrome</b> karein; phir Camera Retry dabayein.
+        </div>
+        <div id="locationHelp" class="help-box hidden">
+          <b>Attendance ke liye Location permission zaroori hai:</b><br/>
+          Permission popup aaye to <b>Allow</b> dabayein. Agar pehle Block kiya hai, address bar ke lock/settings icon &gt; <b>Site settings</b> &gt; <b>Location</b> &gt; <b>Allow</b> karein. Phone Settings mein Chrome ki Location permission aur phone ka <b>Location/GPS</b> bhi ON karein, phir dobara blink karein.
         </div>
       </section>
 
@@ -470,12 +474,18 @@
 
   async function getCameraStream() {
     if (activeStream && activeStream.active) return activeStream;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      throw new Error("Camera permission ke liye secure HTTPS page par Chrome kholein.");
+    }
     try {
       activeStream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: "user" },
         audio: false
       });
     } catch (frontErr) {
+      if (["NotAllowedError", "PermissionDeniedError", "SecurityError"].includes(frontErr.name)) {
+        throw frontErr;
+      }
       activeStream = await navigator.mediaDevices.getUserMedia({
         video: true,
         audio: false
@@ -649,7 +659,14 @@
         }, 150);
       }
     } catch (err) {
-      setStatus("Camera Error: " + err.message, "err");
+      const message = err.name === "NotAllowedError" || err.name === "PermissionDeniedError"
+        ? "Camera permission band hai. Neeche diye gaye steps se Camera Allow karein, phir Retry dabayein."
+        : err.name === "NotFoundError" || err.name === "DevicesNotFoundError"
+          ? "Camera nahi mil raha. Phone ka camera enable karke Retry karein."
+          : err.name === "NotReadableError"
+            ? "Camera kisi aur app mein use ho raha hai. Dusri app band karke Retry karein."
+            : "Camera chalu nahi ho paya: " + err.message;
+      setStatus(message, "err");
       document.getElementById("camHelp").classList.remove("hidden");
     }
   }
@@ -662,7 +679,10 @@
       await adminVideo.play();
       document.getElementById("adminCamWrap").classList.remove("hidden");
     } catch (err) {
-      document.getElementById("enrollStatus").textContent = "Camera error: " + err.message;
+      const message = err.name === "NotAllowedError" || err.name === "PermissionDeniedError"
+        ? "Camera permission band hai. Browser Site settings mein Camera ko Allow karke dobara try karein."
+        : "Camera error: " + err.message;
+      document.getElementById("enrollStatus").textContent = message;
       document.getElementById("enrollStatus").style.color = "var(--danger)";
     }
   }
@@ -680,13 +700,17 @@
   function markAttendance(empId, name) {
     return new Promise((resolve) => {
       if (!navigator.geolocation) {
-        setStatus("Is device mein GPS / Location support nahi hai.", "err");
+        setStatus("Is browser mein Location support nahi hai. Chrome mein app kholkar location allow karein.", "err");
+        document.getElementById("locationHelp").classList.remove("hidden");
         isProcessingAttendance = false;
         return resolve();
       }
 
+      setStatus("Location permission maangi ja rahi hai — popup mein Allow dabayein.");
+      document.getElementById("locationHelp").classList.remove("hidden");
       navigator.geolocation.getCurrentPosition(
         async (pos) => {
+          document.getElementById("locationHelp").classList.add("hidden");
           try {
             const payload = {
               action: "markAttendance",
@@ -712,7 +736,15 @@
           }
         },
         (err) => {
-          setStatus("Location permission zaroori hai: " + err.message, "err");
+          const message = err.code === 1
+            ? "Location permission block hai. Browser/phone settings mein Location Allow karke dobara blink karein."
+            : err.code === 2
+              ? "Phone ki Location/GPS ON nahi hai ya signal nahi mil raha. GPS ON karke dobara try karein."
+              : err.code === 3
+                ? "Location milne mein time lag raha hai. Phone ka GPS ON karke dobara blink karein."
+                : "Location nahi mil paayi: " + err.message;
+          setStatus(message, "err");
+          document.getElementById("locationHelp").classList.remove("hidden");
           isProcessingAttendance = false;
           resolve();
         },
