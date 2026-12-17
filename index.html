@@ -583,13 +583,13 @@
             blinkClosedAt = 0;
             blinkCandidateLabel = best.label;
             const [, name] = best.label.split("::");
-            setStatus(`Pehchan ho gayi: ${name}. Aankhein lagbhag aadha second band karke kholein (EAR ${avgEAR.toFixed(2)}).`);
+            setStatus(`Pehchan ho gayi: ${name}. Bas ek baar jaldi se palak jhapkayein — aankhein band karke rukna nahi (EAR ${avgEAR.toFixed(2)}).`);
           } catch (err) {
             setStatus("Face scan error: " + err.message, "err");
           } finally {
             scanFrameInProgress = false;
           }
-        }, 250);
+        }, 150);
       }
     } catch (err) {
       setStatus("Camera Error: " + err.message, "err");
