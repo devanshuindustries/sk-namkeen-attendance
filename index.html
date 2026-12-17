@@ -161,13 +161,14 @@
       border-radius: 8px;
       padding: 8px 4px;
       text-align: center;
-      min-height: 62px;
+      min-height: 76px;
       font-size: 12px;
       background: #f8fafc;
     }
     .cal-day.present { background: #dcfce7; border-color: #86efac; }
     .cal-day.partial { background: #fef9c3; border-color: #fde047; }
     .cal-day.absent { background: #fee2e2; border-color: #fca5a5; }
+    .cal-time { margin-top: 3px; font-size: 10px; line-height: 1.3; }
     table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
     th, td { border: 1px solid #e2e8f0; padding: 8px; text-align: left; }
     th { background: #eff6ff; color: var(--primary-dark); }
@@ -179,40 +180,16 @@
 <header>
   <h1>SK Namkeen — Attendance System</h1>
   <div class="nav-btns">
-    <button type="button" id="btnScan" class="active" onclick="showTab('scan')">Face Scan</button>
-    <button type="button" id="btnCalendar" onclick="showTab('calendar')">My Calendar</button>
+    <button type="button" id="btnEmployee" class="active" onclick="showTab('employee')">Employee Login</button>
     <button type="button" id="btnAdmin" onclick="showTab('admin')">Admin</button>
   </div>
 </header>
 
 <div class="container">
 
-  <!-- TAB 1: FACE SCAN -->
-  <div id="tab-scan" class="card">
-    <h2>Live Face + Eye-Blink Attendance</h2>
-    <p style="font-size:13px; color:#475569;">
-      Photo se attendance nahi lagegi. Chehra pehchanne ke baad <b>aankh jhapkayein (Blink)</b>. GPS location aur shift automatic capture hogi.
-    </p>
-    <div class="video-wrap">
-      <video id="video" autoplay muted playsinline></video>
-      <canvas id="overlay" class="overlay-canvas"></canvas>
-    </div>
-    <div id="scanStatus" class="status-box">AI models aur staff photos load ho rahe hain...</div>
-    <div id="loadedFacesInfo" style="margin-top:8px; text-align:center; font-size:12px; color:#475569;"></div>
-    <div class="center-row">
-      <button type="button" class="action" onclick="startCameraOnly()">Camera Retry / Permission Check</button>
-    </div>
-    <div id="camHelp" class="help-box hidden">
-      <b>Camera Permission Kaise On Karein:</b><br/>
-      1. Browser address bar ke left mein <b>Lock / Settings icon</b> par tap karein &gt; <b>Permissions / Site settings</b> &gt; <b>Camera</b> ko <b>Allow</b> karein.<br/>
-      2. Phone ki <b>Settings &gt; Apps &gt; Chrome &gt; Permissions &gt; Camera</b> mein <b>Allow only while using the app</b> chunein.<br/>
-      3. Agar link WhatsApp ya kisi in-app browser mein khula hai toh <b>Open in Chrome</b> karein.
-    </div>
-  </div>
-
-  <!-- TAB 2: WORKER LOGIN & PERSONAL CALENDAR -->
-  <div id="tab-calendar" class="card hidden">
-    <h2>Worker Login & Apni Attendance Calendar</h2>
+  <!-- EMPLOYEE LOGIN, FACE SCAN & PERSONAL CALENDAR -->
+  <div id="tab-employee" class="card">
+    <h2>Employee Login</h2>
 
     <div id="workerLoginBox" class="form-row">
       <input type="text" id="loginEmpId" placeholder="Worker ID (e.g. EMP0001)" />
@@ -225,6 +202,30 @@
         <span id="loggedWorkerInfo" style="font-weight:bold;"></span>
         <button type="button" class="secondary" onclick="workerLogout()">Logout</button>
       </div>
+      <section id="workerScanPanel">
+        <h3 id="todayDate" style="margin:12px 0; text-align:center;"></h3>
+        <h3>Face Scan Attendance</h3>
+        <p style="font-size:13px; color:#475569;">
+          Chehra pehchanne ke baad ek baar palak jhapkayein. GPS location aur shift automatic capture hogi.
+        </p>
+        <div class="video-wrap">
+          <video id="video" autoplay muted playsinline></video>
+          <canvas id="overlay" class="overlay-canvas"></canvas>
+        </div>
+        <div id="scanStatus" class="status-box">Face scan system load ho raha hai...</div>
+        <div id="loadedFacesInfo" style="margin-top:8px; text-align:center; font-size:12px; color:#475569;"></div>
+        <div class="center-row">
+          <button type="button" class="action" onclick="startCameraOnly()">Camera Retry / Permission Check</button>
+        </div>
+        <div id="camHelp" class="help-box hidden">
+          <b>Camera Permission Kaise On Karein:</b><br/>
+          1. Browser address bar ke left mein <b>Lock / Settings icon</b> par tap karein &gt; <b>Permissions / Site settings</b> &gt; <b>Camera</b> ko <b>Allow</b> karein.<br/>
+          2. Phone ki <b>Settings &gt; Apps &gt; Chrome &gt; Permissions &gt; Camera</b> mein <b>Allow only while using the app</b> chunein.<br/>
+          3. Agar link WhatsApp ya kisi in-app browser mein khula hai toh <b>Open in Chrome</b> karein.
+        </div>
+      </section>
+
+      <h3 style="margin-top:24px;">My Attendance Calendar</h3>
       <div class="form-row">
         <input type="month" id="calMonth" />
         <button type="button" class="action" onclick="loadWorkerCalendar()">Calendar Dekhein</button>
@@ -282,7 +283,9 @@
       <!-- ATTENDANCE REPORT TABLE -->
       <h3 style="margin-top:22px;">Sabhi Employees Ki Attendance Report</h3>
       <div class="form-row">
-        <input type="text" id="adminFilterDate" placeholder="Date filter (DD/MM/YYYY)" oninput="renderAdminTable()" />
+        <input type="text" id="adminFilterEmpId" placeholder="Employee ID" oninput="renderAdminTable()" />
+        <input type="month" id="adminFilterMonth" aria-label="Filter by month" onchange="renderAdminTable()" />
+        <input type="date" id="adminFilterDate" aria-label="Filter by date" onchange="renderAdminTable()" />
         <select id="adminFilterShift" onchange="renderAdminTable()">
           <option value="">All Shifts</option>
           <option value="DAY">DAY Shift</option>
@@ -329,6 +332,7 @@
   let scanLoopStarted = false;
   let currentAdminPin = "";
   let loggedInWorker = null;
+  let systemReady = null;
   let capturedPhotoBase64 = "";
   let activeStream = null;
 
@@ -337,7 +341,7 @@
     nowObj.getFullYear() + "-" + String(nowObj.getMonth() + 1).padStart(2, "0");
 
   function showTab(tabName) {
-    const tabs = ["scan", "calendar", "admin"];
+    const tabs = ["employee", "admin"];
     tabs.forEach(t => {
       const panel = document.getElementById("tab-" + t);
       if (panel) panel.classList.toggle("hidden", t !== tabName);
@@ -346,7 +350,7 @@
       if (btn) btn.classList.toggle("active", t === tabName);
     });
 
-    if (tabName === "scan") {
+    if (tabName === "employee" && loggedInWorker) {
       setTimeout(() => startCameraOnly(), 100);
     } else if (tabName === "admin" && currentAdminPin) {
       setTimeout(() => startAdminCamera(), 100);
@@ -504,7 +508,8 @@
           if (scanFrameInProgress) return;
           scanFrameInProgress = true;
           try {
-            if (isProcessingAttendance || document.getElementById("tab-scan").classList.contains("hidden")) return;
+            if (isProcessingAttendance || !loggedInWorker ||
+                document.getElementById("tab-employee").classList.contains("hidden")) return;
             if (!video.srcObject || video.paused || video.ended || video.readyState < 2) return;
             if (!labeledDescriptors.length) return;
 
@@ -586,6 +591,16 @@
                 return;
               }
 
+              if (best.label.split("::")[0] !== loggedInWorker.empId) {
+                matchedFaceLabel = "";
+                lastFaceMatchAt = 0;
+                blinkFrames = 0;
+                blinkCandidateLabel = "";
+                blinkClosedAt = 0;
+                setStatus("Logged-in employee ka chehra match nahi hua. Sahi employee ID/PIN se login karein.", "err");
+                return;
+              }
+
               lastFaceMatchAt = Date.now();
               if (blinkFrames && best.label === blinkCandidateLabel) {
                 const [empId, name] = best.label.split("::");
@@ -653,11 +668,12 @@
   }
 
   async function initSystem() {
+    systemReady = loadModelsAndStaff();
     try {
-      await loadModelsAndStaff();
-      await startCameraOnly();
+      await systemReady;
     } catch (err) {
-      setStatus("Setup Error: " + err.message, "err");
+      document.getElementById("scanStatus").textContent = "Setup Error: " + err.message;
+      document.getElementById("scanStatus").className = "status-box err";
     }
   }
 
@@ -725,6 +741,10 @@
       document.getElementById("workerPanel").classList.remove("hidden");
       document.getElementById("loggedWorkerInfo").textContent =
         `Logged in: ${loggedInWorker.name} (${loggedInWorker.empId}) — ${loggedInWorker.dept}`;
+      document.getElementById("todayDate").textContent =
+        new Date().toLocaleDateString("hi-IN", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+      await systemReady;
+      await startCameraOnly();
       await loadWorkerCalendar();
     } catch (err) {
       alert("Login Error: " + err.message);
@@ -738,6 +758,18 @@
     document.getElementById("workerLoginBox").classList.remove("hidden");
     document.getElementById("calContainer").innerHTML = "";
     document.getElementById("calInfo").textContent = "";
+    blinkFrames = 0;
+    blinkCandidateLabel = "";
+    blinkClosedAt = 0;
+    openEyeRatio = 0;
+    lastFaceMatchAt = 0;
+    lastDescriptorAttemptAt = 0;
+    if (activeStream) {
+      activeStream.getTracks().forEach(track => track.stop());
+      activeStream = null;
+    }
+    document.getElementById("video").srcObject = null;
+    matchedFaceLabel = "";
   }
 
   async function loadWorkerCalendar() {
@@ -782,18 +814,28 @@
         const dd = String(d).padStart(2, "0");
         const dateStr = `${dd}/${mm}/${yyyy}`;
         const entries = dayMap[dateStr] || [];
-        const hasIn = entries.some(e => e.status === "IN");
-        const hasOut = entries.some(e => e.status === "OUT");
-
-        let cls = "absent";
-        let badge = "A";
-        if (hasIn && hasOut) { cls = "present"; badge = "P (IN+OUT)"; }
-        else if (entries.length > 0) { cls = "partial"; badge = entries.map(x => x.status).join("/"); }
+        const inEntry = entries.find(e => e.status === "IN");
+        const outEntry = entries.find(e => e.status === "OUT");
+        const cls = entries.length ? "present" : "absent";
+        const badge = entries.length ? "P" : "A";
+        const inTime = inEntry ? escapeHtml(inEntry.time || "--") : "--";
+        const outTime = outEntry ? escapeHtml(outEntry.time || "--") : "--";
 
         html += `<div class="cal-day ${cls}">
           <div><b>${dd}</b></div>
           <div style="margin-top:4px; font-weight:bold;">${badge}</div>
+          ${entries.length ? `<div class="cal-time">IN ${inTime}<br>OUT ${outTime}</div>` : ""}
         </div>`;
+      }
+
+      function escapeHtml(value) {
+        return String(value).replace(/[&<>"']/g, char => ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;"
+        })[char]);
       }
 
       html += `</div>`;
@@ -956,15 +998,23 @@
   }
 
   function renderAdminTable() {
-    const fDate = document.getElementById("adminFilterDate").value.trim();
+    const fEmpId = document.getElementById("adminFilterEmpId").value.trim().toLowerCase();
+    const fMonth = document.getElementById("adminFilterMonth").value;
+    const fDate = document.getElementById("adminFilterDate").value;
     const fShift = document.getElementById("adminFilterShift").value;
     const tbody = document.getElementById("adminTableBody");
     tbody.innerHTML = "";
 
     const filtered = adminRecords.filter(r => {
-      const matchDate = !fDate || String(r.date).includes(fDate);
+      const dateParts = String(r.date || "").split("/");
+      const recordDate = dateParts.length === 3
+        ? `${dateParts[2]}-${dateParts[1].padStart(2, "0")}-${dateParts[0].padStart(2, "0")}`
+        : String(r.date || "").slice(0, 10);
+      const matchEmployee = !fEmpId || String(r.empId).toLowerCase().includes(fEmpId);
+      const matchMonth = !fMonth || recordDate.slice(0, 7) === fMonth;
+      const matchDate = !fDate || recordDate === fDate;
       const matchShift = !fShift || r.shift === fShift;
-      return matchDate && matchShift;
+      return matchEmployee && matchMonth && matchDate && matchShift;
     });
 
     for (const r of filtered) {
