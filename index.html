@@ -318,6 +318,8 @@
   let labeledDescriptors = [];
   let isProcessingAttendance = false;
   let blinkFrames = 0;
+  let blinkCandidateLabel = "";
+  let scanFrameInProgress = false;
   let adminRecords = [];
   let scanLoopStarted = false;
   let currentAdminPin = "";
@@ -493,54 +495,80 @@
       if (!scanLoopStarted) {
         scanLoopStarted = true;
         setInterval(async () => {
-          if (isProcessingAttendance || document.getElementById("tab-scan").classList.contains("hidden")) return;
-          if (!video.srcObject || video.paused || video.ended || video.readyState < 2) return;
-          if (!labeledDescriptors.length) return;
+          if (scanFrameInProgress) return;
+          scanFrameInProgress = true;
+          try {
+            if (isProcessingAttendance || document.getElementById("tab-scan").classList.contains("hidden")) return;
+            if (!video.srcObject || video.paused || video.ended || video.readyState < 2) return;
+            if (!labeledDescriptors.length) return;
 
-          const displaySize = syncOverlaySize(video, canvas);
-          const detections = await faceapi
-            .detectAllFaces(video, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.4 }))
-            .withFaceLandmarks()
-            .withFaceDescriptors();
+            const displaySize = syncOverlaySize(video, canvas);
+            const detections = await faceapi
+              .detectAllFaces(video, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.4 }))
+              .withFaceLandmarks()
+              .withFaceDescriptors();
 
-          const resized = faceapi.resizeResults(detections, displaySize);
-          const ctx = canvas.getContext("2d");
-          ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const resized = faceapi.resizeResults(detections, displaySize);
+            const ctx = canvas.getContext("2d");
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-          if (!resized.length) {
+            if (!resized.length) {
+              blinkFrames = 0;
+              blinkCandidateLabel = "";
+              return;
+            }
+
+            const face = resized[0];
+            const box = face.detection.box;
+            ctx.strokeStyle = "#16a34a";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(box.x, box.y, box.width, box.height);
+
+            const landmarks = face.landmarks;
+            const leftEAR = getEAR(landmarks.getLeftEye());
+            const rightEAR = getEAR(landmarks.getRightEye());
+            const avgEAR = (leftEAR + rightEAR) / 2.0;
+            const matcher = new faceapi.FaceMatcher(labeledDescriptors, 0.6);
+            const best = matcher.findBestMatch(face.descriptor);
+
+            if (avgEAR < 0.27) {
+              if (!blinkCandidateLabel) {
+                if (best.label === "unknown") {
+                  setStatus("Chehra pehchanne ke liye seedha camera mein dekhein.", "err");
+                  return;
+                }
+                blinkCandidateLabel = best.label;
+              }
+              blinkFrames = 1;
+              setStatus("Aankh band detect hui — ab aankh kholein.");
+              return;
+            }
+
+            if (best.label === "unknown") {
+              blinkFrames = 0;
+              blinkCandidateLabel = "";
+              setStatus("Chehra match nahi hua. Kripya seedha aur roshni mein dekhein.", "err");
+              return;
+            }
+
+            if (blinkFrames && best.label === blinkCandidateLabel) {
+              const [empId, name] = best.label.split("::");
+              blinkFrames = 0;
+              blinkCandidateLabel = "";
+              isProcessingAttendance = true;
+              setStatus(`${name} (${empId}) — Blink verified! Location le kar attendance save ho rahi hai...`);
+              await markAttendance(empId, name);
+              return;
+            }
+
             blinkFrames = 0;
-            return;
-          }
-
-          const box = resized[0].detection.box;
-          ctx.strokeStyle = "#16a34a";
-          ctx.lineWidth = 2;
-          ctx.strokeRect(box.x, box.y, box.width, box.height);
-
-          const matcher = new faceapi.FaceMatcher(labeledDescriptors, 0.6);
-          const best = matcher.findBestMatch(resized[0].descriptor);
-
-          if (best.label === "unknown") {
-            blinkFrames = 0;
-            setStatus("Chehra match nahi hua. Kripya seedha aur roshni mein dekhein.", "err");
-            return;
-          }
-
-          const [empId, name] = best.label.split("::");
-          const landmarks = resized[0].landmarks;
-          const leftEAR = getEAR(landmarks.getLeftEye());
-          const rightEAR = getEAR(landmarks.getRightEye());
-          const avgEAR = (leftEAR + rightEAR) / 2.0;
-
-          if (avgEAR < 0.24) {
-            blinkFrames++;
-          } else if (blinkFrames >= 2) {
-            blinkFrames = 0;
-            isProcessingAttendance = true;
-            setStatus(`${name} (${empId}) — Blink verified! Location le kar attendance save ho rahi hai...`);
-            await markAttendance(empId, name);
-          } else {
-            setStatus(`Pehchan ho gayi: ${name} (${empId}). Kripya aankh jhapkayein (Blink) taaki photo spoofing block ho sake.`);
+            blinkCandidateLabel = best.label;
+            const [, name] = best.label.split("::");
+            setStatus(`Pehchan ho gayi: ${name}. Kripya aankh band karke kholein (Blink).`);
+          } catch (err) {
+            setStatus("Face scan error: " + err.message, "err");
+          } finally {
+            scanFrameInProgress = false;
           }
         }, 250);
       }
