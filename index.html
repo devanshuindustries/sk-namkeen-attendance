@@ -319,6 +319,8 @@
   let isProcessingAttendance = false;
   let blinkFrames = 0;
   let blinkCandidateLabel = "";
+  let blinkClosedAt = 0;
+  let openEyeRatio = 0;
   let scanFrameInProgress = false;
   let adminRecords = [];
   let scanLoopStarted = false;
@@ -513,8 +515,11 @@
             ctx.clearRect(0, 0, canvas.width, canvas.height);
 
             if (!resized.length) {
-              blinkFrames = 0;
-              blinkCandidateLabel = "";
+              if (!blinkFrames || Date.now() - blinkClosedAt > 2000) {
+                blinkFrames = 0;
+                blinkCandidateLabel = "";
+                blinkClosedAt = 0;
+              }
               return;
             }
 
@@ -530,8 +535,12 @@
             const avgEAR = (leftEAR + rightEAR) / 2.0;
             const matcher = new faceapi.FaceMatcher(labeledDescriptors, 0.6);
             const best = matcher.findBestMatch(face.descriptor);
+            if (!blinkFrames && best.label !== "unknown" && best.label !== blinkCandidateLabel) {
+              openEyeRatio = avgEAR;
+            }
+            const blinkThreshold = openEyeRatio ? Math.max(0.12, openEyeRatio * 0.72) : 0.24;
 
-            if (avgEAR < 0.27) {
+            if (avgEAR < blinkThreshold) {
               if (!blinkCandidateLabel) {
                 if (best.label === "unknown") {
                   setStatus("Chehra pehchanne ke liye seedha camera mein dekhein.", "err");
@@ -539,14 +548,22 @@
                 }
                 blinkCandidateLabel = best.label;
               }
+              if (!blinkFrames) blinkClosedAt = Date.now();
               blinkFrames = 1;
-              setStatus("Aankh band detect hui — ab aankh kholein.");
+              setStatus(`Aankh band detect hui (${avgEAR.toFixed(2)}) — ab kholein.`);
               return;
             }
 
+            openEyeRatio = openEyeRatio ? openEyeRatio * 0.85 + avgEAR * 0.15 : avgEAR;
+
             if (best.label === "unknown") {
+              if (blinkFrames && Date.now() - blinkClosedAt <= 2000) {
+                setStatus("Blink detect hua. Chehra dobara match ho raha hai — seedha camera mein dekhein.");
+                return;
+              }
               blinkFrames = 0;
               blinkCandidateLabel = "";
+              blinkClosedAt = 0;
               setStatus("Chehra match nahi hua. Kripya seedha aur roshni mein dekhein.", "err");
               return;
             }
@@ -555,6 +572,7 @@
               const [empId, name] = best.label.split("::");
               blinkFrames = 0;
               blinkCandidateLabel = "";
+              blinkClosedAt = 0;
               isProcessingAttendance = true;
               setStatus(`${name} (${empId}) — Blink verified! Location le kar attendance save ho rahi hai...`);
               await markAttendance(empId, name);
@@ -562,9 +580,10 @@
             }
 
             blinkFrames = 0;
+            blinkClosedAt = 0;
             blinkCandidateLabel = best.label;
             const [, name] = best.label.split("::");
-            setStatus(`Pehchan ho gayi: ${name}. Kripya aankh band karke kholein (Blink).`);
+            setStatus(`Pehchan ho gayi: ${name}. Aankhein lagbhag aadha second band karke kholein (EAR ${avgEAR.toFixed(2)}).`);
           } catch (err) {
             setStatus("Face scan error: " + err.message, "err");
           } finally {
