@@ -817,6 +817,13 @@
     return iso ? iso[1] : "";
   }
 
+  function formatHoursFromMinutes(totalMinutes) {
+    if (!Number.isFinite(totalMinutes) || totalMinutes < 0) return "--";
+    const hrs = Math.floor(totalMinutes / 60);
+    const mins = Math.round(totalMinutes % 60);
+    return `${hrs}h ${String(mins).padStart(2, "0")}m`;
+  }
+
   function renderAdminTable() {
     const fEmpId = document.getElementById("adminFilterEmpId").value.trim().toLowerCase();
     const startDate = document.getElementById("adminFilterStartDate").value;
@@ -828,26 +835,91 @@
 
     if (startDate && endDate && startDate > endDate) {
       info.textContent = "Date range galat hai: From date, To date se pehle honi chahiye.";
-      info.classList.remove("hidden"); info.classList.add("err");
+      info.classList.remove("hidden");
+      info.classList.add("err");
       return;
     }
-    info.textContent = ""; info.classList.add("hidden"); info.classList.remove("err");
+    info.textContent = "";
+    info.classList.add("hidden");
+    info.classList.remove("err");
 
-    const filtered = adminRecords.filter(r => {
-      const rd = attendanceDateToIso(r.date);
-      return (!fEmpId || String(r.empId).toLowerCase().includes(fEmpId)) &&
-             (!startDate || rd >= startDate) &&
-             (!endDate || rd <= endDate) &&
-             (!fShift || r.shift === fShift);
+    // Ek employee + ek date + ek shift ki IN aur OUT entries ko merge karna
+    const grouped = new Map();
+
+    for (const r of adminRecords) {
+      const recordDate = attendanceDateToIso(r.date);
+      const matchEmployee = !fEmpId || String(r.empId).toLowerCase().includes(fEmpId);
+      const matchStart = !startDate || recordDate >= startDate;
+      const matchEnd = !endDate || recordDate <= endDate;
+      const matchShift = !fShift || r.shift === fShift;
+      if (!matchEmployee || !matchStart || !matchEnd || !matchShift) continue;
+
+      const empKey = String(r.empId || "").trim().toUpperCase();
+      const dateKey = recordDate || String(r.date || "").trim();
+      const shiftKey = String(r.shift || "DAY").trim();
+      const key = `${dateKey}__${empKey}__${shiftKey}`;
+
+      if (!grouped.has(key)) {
+        grouped.set(key, {
+          date: r.date,
+          isoDate: recordDate,
+          empId: r.empId,
+          name: r.name,
+          shift: shiftKey,
+          inTime: "--",
+          outTime: "--",
+          inTs: 0,
+          outTs: 0,
+          distance: r.distance || "--",
+          mapLink: r.mapLink || ""
+        });
+      }
+
+      const row = grouped.get(key);
+      if (r.mapLink) row.mapLink = r.mapLink;
+      if (r.distance) row.distance = r.distance;
+
+      if (r.type === "IN") {
+        row.inTime = r.time || row.inTime;
+        row.inTs = Number(r.ts) || row.inTs;
+      } else if (r.type === "OUT") {
+        row.outTime = r.time || row.outTime;
+        row.outTs = Number(r.ts) || row.outTs;
+      }
+    }
+
+    const mergedRows = [...grouped.values()].sort((a, b) => {
+      if (a.isoDate !== b.isoDate) return b.isoDate.localeCompare(a.isoDate);
+      return String(a.empId).localeCompare(String(b.empId));
     });
 
-    for (const r of filtered) {
+    for (const r of mergedRows) {
+      let totalHoursText = "--";
+      if (r.inTs && r.outTs && r.outTs >= r.inTs) {
+        totalHoursText = formatHoursFromMinutes((r.outTs - r.inTs) / 60000);
+      } else if (r.inTime !== "--" && r.outTime !== "--") {
+        const m1 = parseTimeToMinutes(r.inTime);
+        const m2 = parseTimeToMinutes(r.outTime);
+        if (m1 !== null && m2 !== null && m2 >= m1) {
+          totalHoursText = formatHoursFromMinutes(m2 - m1);
+        }
+      }
+
       const tr = document.createElement("tr");
-      tr.innerHTML = `<td>${r.date}</td><td>${r.empId}</td><td>${r.name}</td><td><b>${r.shift}</b></td><td>${r.type}</td><td>${r.time}</td><td>${r.distance}</td><td><a href="${r.mapLink}" target="_blank">Map</a></td>`;
+      tr.innerHTML = `
+        <td>${r.date}</td>
+        <td>${r.empId}</td>
+        <td>${r.name}</td>
+        <td><b>${r.shift}</b></td>
+        <td>${r.inTime}</td>
+        <td>${r.outTime}</td>
+        <td><b>${totalHoursText}</b></td>
+        <td>${r.distance}</td>
+        <td>${r.mapLink ? `<a href="${r.mapLink}" target="_blank">Map</a>` : "--"}</td>
+      `;
       tbody.appendChild(tr);
     }
   }
-
   function renderMonthlySummary() {
     const monthValue = document.getElementById("adminSummaryMonth").value;
     const tbody = document.getElementById("adminSummaryBody");
