@@ -3,172 +3,262 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#0b4f8a" />
+  <meta name="theme-color" content="#9e1b24" />
   <link rel="manifest" href="./manifest.json" />
-  <title>SK Namkeen — Face Attendance System</title>
+  <title>SK Namkeen — Employee Dashboard</title>
   <script src="https://cdn.jsdelivr.net/npm/@vladmandic/human/dist/human.js"></script>
   <style>
     :root {
-      --primary: #0b4f8a;
-      --primary-dark: #07355e;
-      --bg: #f4f8fc;
+      --brand: #9e1b24;
+      --brand-dark: #741219;
+      --bg: #f5f5f5;
       --card: #ffffff;
-      --success: #16a34a;
-      --danger: #dc2626;
-      --text: #1e293b;
+      --ok: #16a34a;
+      --err: #dc2626;
+      --text: #1f2937;
     }
     * { box-sizing: border-box; font-family: Arial, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); }
-    header {
-      background: var(--primary);
+
+    /* Top Header like screenshot */
+    .topbar {
+      background: var(--brand);
       color: #fff;
       padding: 14px 18px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
     }
-    header h1 { margin: 0; font-size: 18px; }
-    .nav-btns { display: flex; gap: 6px; flex-wrap: wrap; }
-    .nav-btns button {
-      background: #fff; color: var(--primary); border: none;
-      padding: 9px 14px; border-radius: 6px; font-weight: bold; cursor: pointer;
+    .topbar-title { margin: 0; font-size: 19px; font-weight: bold; }
+    .topbar-sub { font-size: 13px; opacity: 0.92; margin-top: 2px; }
+    .top-actions { display: flex; gap: 8px; align-items: center; }
+    .icon-btn {
+      background: rgba(255,255,255,0.16);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.4);
+      padding: 7px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+      font-size: 13px;
     }
-    .nav-btns button.active { background: #bae6fd; }
-    .container { max-width: 960px; margin: 18px auto; padding: 0 14px; }
+
+    .container { max-width: 720px; margin: 16px auto; padding: 0 12px; }
     .card {
-      background: var(--card); border-radius: 10px; padding: 18px;
-      box-shadow: 0 2px 10px rgba(0,0,0,0.06); margin-bottom: 16px;
+      background: var(--card);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+      margin-bottom: 14px;
     }
     .hidden { display: none !important; }
+
+    /* Punch Row (Check In / Check Out / Mark Attendance) */
+    .punch-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1.1fr;
+      gap: 10px;
+      align-items: stretch;
+    }
+    .time-box {
+      border: 1.5px solid var(--brand);
+      border-radius: 14px;
+      padding: 10px 8px;
+      text-align: center;
+      background: #fff;
+    }
+    .time-label { font-size: 13px; color: #4b5563; margin-bottom: 6px; }
+    .time-val { font-size: 17px; font-weight: bold; color: #111827; }
+    .mark-btn {
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+      font-weight: bold;
+      color: #374151;
+      cursor: pointer;
+      padding: 10px;
+      font-size: 15px;
+    }
+    .mark-btn:hover { background: #fef2f2; border-color: var(--brand); color: var(--brand); }
+
+    /* Profile Card */
+    .profile-card {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+    }
+    .avatar {
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 3px solid var(--brand);
+      background: #e5e7eb;
+      flex-shrink: 0;
+    }
+    .profile-name { font-size: 20px; font-weight: bold; color: var(--brand); margin-bottom: 6px; }
+    .meta-row { font-size: 14px; margin: 3px 0; color: #374151; }
+
+    /* Camera Box */
     .video-wrap {
-      position: relative; width: 100%; max-width: 440px; margin: 0 auto;
-      border-radius: 10px; overflow: hidden; background: #000; min-height: 240px;
+      position: relative;
+      width: 100%;
+      max-width: 360px;
+      margin: 10px auto;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #000;
     }
     video, canvas.overlay-canvas { width: 100%; display: block; }
     canvas.overlay-canvas { position: absolute; top: 0; left: 0; pointer-events: none; }
+
     .status-box {
-      margin-top: 12px; padding: 12px; border-radius: 8px;
-      font-weight: bold; text-align: center; background: #e0f2fe; color: var(--primary-dark);
+      margin-top: 10px;
+      padding: 10px;
+      border-radius: 8px;
+      font-weight: bold;
+      text-align: center;
+      font-size: 14px;
+      background: #f3f4f6;
     }
     .status-box.ok { background: #dcfce7; color: #166534; }
     .status-box.err { background: #fee2e2; color: #991b1b; }
-    .help-box {
-      margin-top: 12px; padding: 12px; border-radius: 8px;
-      background: #fffbeb; border: 1px solid #fde68a; color: #78350f; font-size: 13px;
+
+    /* Calendar Card */
+    .cal-trigger {
+      width: 100%;
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 14px;
+      text-align: center;
+      font-weight: bold;
+      color: #374151;
+      cursor: pointer;
+      font-size: 16px;
     }
-    input, select, button.action, button.secondary {
-      padding: 10px 12px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 14px;
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 12px; }
+    .cal-head { text-align: center; font-weight: bold; font-size: 12px; color: #6b7280; }
+    .cal-day {
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 6px 4px;
+      text-align: center;
+      min-height: 78px;
+      font-size: 11px;
+      background: #f9fafb;
     }
-    button.action { background: var(--primary); color: #fff; border: none; font-weight: bold; cursor: pointer; }
-    button.secondary { background: #e2e8f0; color: #0f172a; border: none; font-weight: bold; cursor: pointer; }
-    .form-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; align-items: center; }
-    .center-row { display: flex; justify-content: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
-    .badge-bar {
-      background: #eff6ff; border: 1px solid #bfdbfe; padding: 10px 12px;
-      border-radius: 8px; margin-bottom: 14px; display: flex;
-      justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+    .cal-day.p { background: #dcfce7; border-color: #86efac; }
+    .cal-day.a { background: #fee2e2; border-color: #fca5a5; }
+    .badge-pa { font-size: 14px; font-weight: bold; margin: 2px 0; }
+
+    .form-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    input, button.action, button.secondary {
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      font-size: 14px;
     }
-    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin-top: 12px; }
-    .cal-head { text-align: center; font-weight: bold; font-size: 12px; color: #475569; }
-    .cal-day { border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 4px; text-align: center; min-height: 76px; font-size: 12px; background: #f8fafc; }
-    .cal-day.present { background: #dcfce7; border-color: #86efac; }
-    .cal-day.absent { background: #fee2e2; border-color: #fca5a5; }
-    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
-    th, td { border: 1px solid #e2e8f0; padding: 8px; text-align: left; }
-    th { background: #eff6ff; color: var(--primary-dark); }
-    .table-wrap { overflow-x: auto; }
-    .preview-img { width: 120px; height: 120px; object-fit: cover; border-radius: 8px; border: 2px solid var(--primary); margin-top: 8px; }
+    button.action { background: var(--brand); color: #fff; border: none; font-weight: bold; cursor: pointer; }
+    button.secondary { background: #e5e7eb; color: #111827; border: none; font-weight: bold; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+    th, td { border: 1px solid #e5e7eb; padding: 8px; text-align: left; }
+    th { background: #fef2f2; color: var(--brand); }
   </style>
 </head>
 <body>
 
-<header>
-  <h1>SK Namkeen — Attendance</h1>
-  <div class="nav-btns">
-    <button type="button" id="btnEmployee" class="active" onclick="showTab('employee')">Employee Login</button>
-    <button type="button" id="btnAdmin" onclick="showTab('admin')">Admin</button>
+<div class="topbar">
+  <div>
+    <div class="topbar-title" id="headerTitle">Employee Dashboard</div>
+    <div class="topbar-sub" id="headerDate">--/--/----</div>
   </div>
-</header>
+  <div class="top-actions">
+    <button type="button" class="icon-btn" onclick="toggleAdminView()">Admin</button>
+    <button type="button" class="icon-btn hidden" id="btnLogout" onclick="workerLogout()">Logout</button>
+  </div>
+</div>
 
 <div class="container">
-  <!-- EMPLOYEE TAB -->
-  <div id="tab-employee" class="card">
-    <h2>Employee Login</h2>
-    <div id="workerLoginBox" class="form-row">
+  <!-- LOGIN CARD -->
+  <div id="loginCard" class="card">
+    <h3 style="margin-top:0;">Employee Login</h3>
+    <div class="form-row">
       <input type="text" id="loginEmpId" placeholder="Worker ID (e.g. EMP0001)" />
-      <input type="password" id="loginWorkerPin" placeholder="4-digit PIN" onkeydown="if(event.key==='Enter') workerLogin()" />
+      <input type="password" id="loginPin" placeholder="4-Digit PIN" onkeydown="if(event.key==='Enter') workerLogin()" />
       <button type="button" class="action" onclick="workerLogin()">Login</button>
-    </div>
-
-    <div id="workerPanel" class="hidden">
-      <div class="badge-bar">
-        <span id="loggedWorkerInfo" style="font-weight:bold;"></span>
-        <button type="button" class="secondary" onclick="workerLogout()">Logout</button>
-      </div>
-      <h3 id="todayDate" style="text-align:center;"></h3>
-      <div class="video-wrap">
-        <video id="video" autoplay muted playsinline></video>
-        <canvas id="overlay" class="overlay-canvas"></canvas>
-      </div>
-      <div id="scanStatus" class="status-box">Face model load ho raha hai...</div>
-      <div class="center-row">
-        <button type="button" class="action" onclick="startCameraOnly()">Camera Retry</button>
-      </div>
-      <div id="camHelp" class="help-box hidden">
-        Camera permission block hai. Address bar ke lock icon &gt; Site settings &gt; Camera &gt; Allow karein.
-      </div>
-
-      <h3 style="margin-top:24px;">My Attendance Calendar</h3>
-      <div class="form-row">
-        <input type="month" id="calMonth" />
-        <button type="button" class="action" onclick="loadWorkerCalendar()">Calendar Dekhein</button>
-      </div>
-      <div id="calInfo" style="font-weight:bold; margin-bottom:8px;"></div>
-      <div id="calContainer"></div>
     </div>
   </div>
 
-  <!-- ADMIN TAB -->
-  <div id="tab-admin" class="card hidden">
-    <h2>Admin Dashboard</h2>
-    <div id="adminLoginBox" class="form-row">
-      <input type="password" id="adminPinInput" placeholder="Admin PIN" onkeydown="if(event.key==='Enter') loadAdminReport()" />
-      <button type="button" class="action" onclick="loadAdminReport()">Admin Login</button>
+  <!-- EMPLOYEE DASHBOARD -->
+  <div id="employeeDashboard" class="hidden">
+    <!-- Check In / Check Out / Mark Attendance -->
+    <div class="card">
+      <div class="punch-grid">
+        <div class="time-box">
+          <div class="time-label">Check In</div>
+          <div class="time-val" id="todayIn">--:--</div>
+        </div>
+        <div class="time-box">
+          <div class="time-label">Check Out</div>
+          <div class="time-val" id="todayOut">--:--</div>
+        </div>
+        <button type="button" class="mark-btn" id="markBtn" onclick="openScanAndMark()">Mark Attendance</button>
+      </div>
+
+      <!-- Face Scan Box (opens when Mark Attendance is clicked) -->
+      <div id="scanSection" class="hidden" style="margin-top:14px;">
+        <div class="video-wrap">
+          <video id="video" autoplay muted playsinline></video>
+          <canvas id="overlay" class="overlay-canvas"></canvas>
+        </div>
+        <div id="scanStatus" class="status-box">Chehra match karein aur ek baar palak jhapkayein...</div>
+      </div>
     </div>
-    <div id="adminErrorBox" class="status-box err hidden"></div>
 
-    <div id="adminContent" class="hidden">
-      <div class="badge-bar">
-        <b>Admin Session Active</b>
-        <button type="button" class="secondary" onclick="adminLogout()">Logout</button>
+    <!-- Employee Photo & Details -->
+    <div class="card profile-card">
+      <img id="empAvatar" class="avatar" alt="Employee Photo" />
+      <div>
+        <div class="profile-name" id="empName">--</div>
+        <div class="meta-row"><b>Emp ID:</b> <span id="empIdText">--</span></div>
+        <div class="meta-row"><b>Department:</b> <span id="empDeptText">--</span></div>
+        <div class="meta-row"><b>Shift:</b> DAY (24 Hours Window)</div>
+        <div class="meta-row"><b>Rule:</b> Minimum 7 hours = Present (P)</div>
       </div>
+    </div>
 
-      <button type="button" class="action" onclick="document.getElementById('employeeForm').classList.toggle('hidden')">Naya Employee Jodein</button>
-      <div id="employeeForm" class="card hidden" style="margin-top:12px; border:1px dashed #94a3b8;">
+    <!-- Calendar Tab -->
+    <div class="card">
+      <button type="button" class="cal-trigger" onclick="toggleCalendarSection()">
+        📅 My Attendance Calendar (P / A)
+      </button>
+
+      <div id="calendarSection" class="hidden" style="margin-top:12px;">
         <div class="form-row">
-          <input type="text" id="newEmpId" placeholder="Emp ID (e.g. EMP0002)" />
-          <input type="text" id="newEmpName" placeholder="Employee Name" />
-          <input type="text" id="newEmpDept" placeholder="Department" />
-          <input type="password" id="newEmpPin" placeholder="4-Digit PIN" />
+          <input type="month" id="calMonth" onchange="loadWorkerCalendar()" />
+          <span id="calSummaryText" style="font-weight:bold; font-size:13px;"></span>
         </div>
-        <div class="form-row">
-          <input type="file" id="newEmpPhotoFile" accept="image/*" onchange="handlePhotoFileSelect(event)" />
-          <button type="button" class="action" style="background:var(--success);" onclick="submitNewEmployee()">Save Employee</button>
-        </div>
-        <canvas id="captureCanvas" width="320" height="320" class="hidden"></canvas>
-        <img id="newEmpPhotoPreview" class="preview-img hidden" alt="Preview" />
-        <div id="enrollStatus" style="margin-top:8px; font-weight:bold;"></div>
+        <div id="calGridWrap"></div>
       </div>
+    </div>
+  </div>
 
-      <h3 style="margin-top:20px;">Attendance Report</h3>
-      <div class="table-wrap">
+  <!-- ADMIN PANEL -->
+  <div id="adminCard" class="card hidden">
+    <h3 style="margin-top:0;">Admin Panel</h3>
+    <div id="adminLoginBox" class="form-row">
+      <input type="password" id="adminPin" placeholder="Admin PIN" />
+      <button type="button" class="action" onclick="loadAdminData()">Login</button>
+    </div>
+    <div id="adminBody" class="hidden">
+      <div style="overflow-x:auto;">
         <table>
           <thead>
-            <tr><th>Date</th><th>Emp ID</th><th>Name</th><th>Shift</th><th>Status</th><th>Time</th><th>Distance</th><th>Map</th></tr>
+            <tr><th>Date</th><th>Emp ID</th><th>Name</th><th>Shift</th><th>Status</th><th>Time</th><th>Distance</th></tr>
           </thead>
-          <tbody id="adminTableBody"></tbody>
+          <tbody id="adminTable"></tbody>
         </table>
       </div>
     </div>
@@ -177,222 +267,271 @@
 
 <script>
   const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzHeAvmO5xqYGI-7cTe8hM-rxhfeE9G7RzUpw6UWSTJikHOcSxy7PwwFtQSw2f_WsjCKw/exec";
+  const MIN_PRESENT_HOURS = 7;
 
-  // Human.js config: SIRF Face Authentication + Eye Blink Gesture ON
   const humanConfig = {
     modelBasePath: "https://cdn.jsdelivr.net/npm/@vladmandic/human/models/",
     debug: false,
     face: {
       enabled: true,
-      detector: { enabled: true, maxDetected: 1, rotation: false },
+      detector: { enabled: true, maxDetected: 1 },
       mesh: { enabled: true },
-      description: { enabled: true }, // Face matching ke liye
-      iris: { enabled: false },
-      emotion: { enabled: false },
-      age: { enabled: false },
-      gender: { enabled: false },
-      antispoof: { enabled: false },
-      liveness: { enabled: false }
+      description: { enabled: true },
+      iris: { enabled: false }, emotion: { enabled: false }, age: { enabled: false }, gender: { enabled: false }
     },
-    gesture: { enabled: true }, // Blink gesture ke liye
-    body: { enabled: false },
-    hand: { enabled: false },
-    object: { enabled: false },
-    segmentation: { enabled: false }
+    gesture: { enabled: true },
+    body: { enabled: false }, hand: { enabled: false }, object: { enabled: false }, segmentation: { enabled: false }
   };
 
   let human = null;
-  let loggedInWorker = null;
-  let referenceEmbedding = null;
-  let currentAdminPin = "";
-  let capturedPhotoBase64 = "";
-  let activeStream = null;
-  let scanActive = false;
-  let isProcessingAttendance = false;
-  let faceMatched = false;
+  let loggedWorker = null;
+  let refEmbedding = null;
+  let stream = null;
+  let scanning = false;
+  let punchSent = false;
+  let currentMonthLogs = [];
 
-  // PWA Service Worker register
   if ("serviceWorker" in navigator) {
-    window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./sw.js").catch(() => {});
-    });
+    window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
   }
 
-  // Basic DevTools shortcut & right-click block (Note: real security backend par hai)
-  document.addEventListener("contextmenu", e => e.preventDefault());
-  document.addEventListener("keydown", e => {
-    if (e.key === "F12" || (e.ctrlKey && e.shiftKey && ["I", "J", "C"].includes(e.key.toUpperCase()))) {
-      e.preventDefault();
-    }
-  });
+  function formatDDMMYYYY(d = new Date()) {
+    const dd = String(d.getDate()).padStart(2, "0");
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const yyyy = d.getFullYear();
+    return `${dd}/${mm}/${yyyy}`;
+  }
 
+  const todayStr = formatDDMMYYYY();
+  document.getElementById("headerDate").textContent = todayStr;
   const nowObj = new Date();
-  document.getElementById("calMonth").value =
-    nowObj.getFullYear() + "-" + String(nowObj.getMonth() + 1).padStart(2, "0");
+  document.getElementById("calMonth").value = `${nowObj.getFullYear()}-${String(nowObj.getMonth() + 1).padStart(2, "0")}`;
 
-  function showTab(tab) {
-    document.getElementById("tab-employee").classList.toggle("hidden", tab !== "employee");
-    document.getElementById("tab-admin").classList.toggle("hidden", tab !== "admin");
-    document.getElementById("btnEmployee").classList.toggle("active", tab === "employee");
-    document.getElementById("btnAdmin").classList.toggle("active", tab === "admin");
+  async function parseJson(res) {
+    return JSON.parse(await res.text());
   }
 
-  function setStatus(msg, type = "") {
-    const el = document.getElementById("scanStatus");
-    el.textContent = msg;
-    el.className = "status-box " + type;
-  }
-
-  async function initHuman() {
-    if (!human) {
-      human = new Human.Human(humanConfig);
-      await human.load();
-    }
-  }
-
-  async function parseJsonSafe(res) {
-    const text = await res.text();
-    return JSON.parse(text);
+  function toggleAdminView() {
+    const isAdminOpen = !document.getElementById("adminCard").classList.contains("hidden");
+    document.getElementById("adminCard").classList.toggle("hidden", isAdminOpen);
+    document.getElementById("loginCard").classList.toggle("hidden", !isAdminOpen || !!loggedWorker);
+    document.getElementById("employeeDashboard").classList.toggle("hidden", !isAdminOpen ? true : !loggedWorker);
   }
 
   async function workerLogin() {
     const empId = document.getElementById("loginEmpId").value.trim();
-    const pin = document.getElementById("loginWorkerPin").value.trim();
-    if (!empId || !pin) return alert("Worker ID aur PIN dono dalein.");
+    const pin = document.getElementById("loginPin").value.trim();
+    if (!empId || !pin) return alert("Worker ID aur PIN dalein.");
 
-    try {
-      const res = await fetch(`${APPS_SCRIPT_URL}?action=workerLogin&empId=${encodeURIComponent(empId)}&pin=${encodeURIComponent(pin)}`);
-      const data = await parseJsonSafe(res);
-      if (data.status !== "success") return alert(data.message);
+    const res = await fetch(`${APPS_SCRIPT_URL}?action=workerLogin&empId=${encodeURIComponent(empId)}&pin=${encodeURIComponent(pin)}`);
+    const data = await parseJson(res);
+    if (data.status !== "success") return alert(data.message);
 
-      loggedInWorker = { ...data.worker, pin };
-      document.getElementById("workerLoginBox").classList.add("hidden");
-      document.getElementById("workerPanel").classList.remove("hidden");
-      document.getElementById("loggedWorkerInfo").textContent = `${loggedInWorker.name} (${loggedInWorker.empId})`;
-      document.getElementById("todayDate").textContent = new Date().toLocaleDateString("hi-IN", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+    loggedWorker = { ...data.worker, pin };
+    document.getElementById("loginCard").classList.add("hidden");
+    document.getElementById("adminCard").classList.add("hidden");
+    document.getElementById("employeeDashboard").classList.remove("hidden");
+    document.getElementById("btnLogout").classList.remove("hidden");
 
-      setStatus("Human Face model aur aapka profile load ho raha hai...");
-      await initHuman();
+    document.getElementById("empName").textContent = loggedWorker.name;
+    document.getElementById("empIdText").textContent = loggedWorker.empId;
+    document.getElementById("empDeptText").textContent = loggedWorker.dept;
 
-      // Sirf is logged-in employee ki photo server se Base64 mein aayegi
-      const pRes = await fetch(`${APPS_SCRIPT_URL}?action=getMyPhoto&empId=${encodeURIComponent(empId)}&pin=${encodeURIComponent(pin)}`);
-      const pData = await parseJsonSafe(pRes);
-      if (pData.status !== "success" || !pData.dataUrl) {
-        return setStatus("Reference photo load nahi hui: " + (pData.message || ""), "err");
+    // Fetch employee photo privately
+    const pRes = await fetch(`${APPS_SCRIPT_URL}?action=getMyPhoto&empId=${encodeURIComponent(empId)}&pin=${encodeURIComponent(pin)}`);
+    const pData = await parseJson(pRes);
+    if (pData.status === "success" && pData.dataUrl) {
+      document.getElementById("empAvatar").src = pData.dataUrl;
+      if (!human) {
+        human = new Human.Human(humanConfig);
+        await human.load();
       }
-
       const img = new Image();
       img.src = pData.dataUrl;
-      await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; });
-      const refResult = await human.detect(img);
-      if (!refResult.face || !refResult.face[0] || !refResult.face[0].embedding) {
-        return setStatus("Registered photo mein face detect nahi hua.", "err");
-      }
-      referenceEmbedding = refResult.face[0].embedding;
-
-      await startCameraOnly();
-      await loadWorkerCalendar();
-    } catch (err) {
-      alert("Login Error: " + err.message);
+      await new Promise(r => { img.onload = r; });
+      const det = await human.detect(img);
+      refEmbedding = det.face?.[0]?.embedding || null;
     }
+
+    await loadWorkerCalendar();
   }
 
   function workerLogout() {
-    loggedInWorker = null;
-    referenceEmbedding = null;
-    faceMatched = false;
-    scanActive = false;
-    if (activeStream) {
-      activeStream.getTracks().forEach(t => t.stop());
-      activeStream = null;
-    }
-    document.getElementById("video").srcObject = null;
-    document.getElementById("workerPanel").classList.add("hidden");
-    document.getElementById("workerLoginBox").classList.remove("hidden");
-    document.getElementById("loginWorkerPin").value = "";
+    scanning = false;
+    punchSent = false;
+    loggedWorker = null;
+    refEmbedding = null;
+    if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+    document.getElementById("employeeDashboard").classList.add("hidden");
+    document.getElementById("btnLogout").classList.add("hidden");
+    document.getElementById("loginCard").classList.remove("hidden");
+    document.getElementById("loginPin").value = "";
   }
 
-  async function startCameraOnly() {
-    document.getElementById("camHelp").classList.add("hidden");
-    const video = document.getElementById("video");
-    try {
-      activeStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
-        audio: false
-      });
-      video.srcObject = activeStream;
-      await video.play();
-      setStatus("Camera ready! Apna chehra seedha camera ke saamne rakhein.", "ok");
-      if (!scanActive) {
-        scanActive = true;
-        detectLoop();
+  function toggleCalendarSection() {
+    const sec = document.getElementById("calendarSection");
+    sec.classList.toggle("hidden");
+    if (!sec.classList.contains("hidden")) loadWorkerCalendar();
+  }
+
+  function parseTimeToMinutes(timeStr) {
+    const m = String(timeStr || "").trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?$/i);
+    if (!m) return null;
+    let h = Number(m[1]);
+    const min = Number(m[2]);
+    const ampm = (m[4] || "").toUpperCase();
+    if (ampm === "PM" && h < 12) h += 12;
+    if (ampm === "AM" && h === 12) h = 0;
+    return h * 60 + min;
+  }
+
+  async function loadWorkerCalendar() {
+    if (!loggedWorker) return;
+    const ym = document.getElementById("calMonth").value;
+    const [yyyy, mm] = ym.split("-");
+    const res = await fetch(`${APPS_SCRIPT_URL}?action=workerCalendar&empId=${encodeURIComponent(loggedWorker.empId)}&pin=${encodeURIComponent(loggedWorker.pin)}&month=${mm}/${yyyy}`);
+    const data = await parseJson(res);
+    if (data.status !== "success") return;
+
+    currentMonthLogs = data.logs || [];
+
+    // Update Today's Check In / Check Out boxes
+    const todayEntries = currentMonthLogs.filter(x => x.date === todayStr);
+    const inEntry = todayEntries.find(x => x.status === "IN");
+    const outEntry = todayEntries.find(x => x.status === "OUT");
+    document.getElementById("todayIn").textContent = inEntry ? inEntry.time : "--:--";
+    document.getElementById("todayOut").textContent = outEntry ? outEntry.time : "--:--";
+
+    // Group by date
+    const byDate = {};
+    for (const row of currentMonthLogs) {
+      if (!byDate[row.date]) byDate[row.date] = [];
+      byDate[row.date].push(row);
+    }
+
+    const daysInMonth = new Date(Number(yyyy), Number(mm), 0).getDate();
+    const firstDay = new Date(Number(yyyy), Number(mm) - 1, 1).getDay();
+    let pCount = 0;
+    let aCount = 0;
+
+    let html = `<div class="cal-grid">`;
+    ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].forEach(d => html += `<div class="cal-head">${d}</div>`);
+    for (let i = 0; i < firstDay; i++) html += `<div></div>`;
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const ds = `${String(d).padStart(2,"0")}/${mm}/${yyyy}`;
+      const rows = byDate[ds] || [];
+      const inR = rows.find(r => r.status === "IN");
+      const outR = rows.find(r => r.status === "OUT");
+
+      let workedHours = 0;
+      if (inR && outR) {
+        const m1 = parseTimeToMinutes(inR.time);
+        const m2 = parseTimeToMinutes(outR.time);
+        if (m1 !== null && m2 !== null && m2 >= m1) workedHours = (m2 - m1) / 60;
       }
-    } catch (err) {
-      setStatus("Camera error: " + err.message, "err");
-      document.getElementById("camHelp").classList.remove("hidden");
+
+      const isPresent = workedHours >= MIN_PRESENT_HOURS;
+      if (isPresent) pCount++; else aCount++;
+
+      html += `
+        <div class="cal-day ${isPresent ? "p" : "a"}">
+          <div><b>${d}</b></div>
+          <div class="badge-pa">${isPresent ? "P" : "A"}</div>
+          <div>IN: ${inR ? inR.time : "--"}</div>
+          <div>OUT: ${outR ? outR.time : "--"}</div>
+        </div>
+      `;
+    }
+    html += `</div>`;
+    document.getElementById("calGridWrap").innerHTML = html;
+    document.getElementById("calSummaryText").textContent = `Present (P): ${pCount} | Absent (A): ${aCount}`;
+  }
+
+  async function openScanAndMark() {
+    if (!loggedWorker) return;
+
+    // Client-side quick guard (backend also enforces 2-punch limit)
+    const todayEntries = currentMonthLogs.filter(x => x.date === todayStr);
+    if (todayEntries.length >= 2) {
+      return alert("Aapki attendance lag chuki hai.");
+    }
+
+    document.getElementById("scanSection").classList.remove("hidden");
+    punchSent = false;
+
+    if (!stream) {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+      const video = document.getElementById("video");
+      video.srcObject = stream;
+      await video.play();
+    }
+
+    if (!scanning) {
+      scanning = true;
+      scanLoop();
     }
   }
 
-  async function detectLoop() {
+  async function scanLoop() {
     const video = document.getElementById("video");
-    const canvas = document.getElementById("overlay");
-    while (scanActive && loggedInWorker) {
-      if (!isProcessingAttendance && referenceEmbedding && video.readyState >= 2) {
-        const result = await human.detect(video);
-        canvas.width = video.clientWidth || 440;
-        canvas.height = video.clientHeight || 300;
-        const ctx = canvas.getContext("2d");
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
+    while (scanning && loggedWorker && !punchSent) {
+      if (refEmbedding && video.readyState >= 2) {
+        const res = await human.detect(video);
+        const face = res.face?.[0];
+        const gestures = (res.gesture || []).map(g => g.gesture.toLowerCase());
+        const blinked = gestures.some(g => g.includes("blink"));
 
-        if (result.face && result.face[0] && result.face[0].embedding) {
-          const sim = human.match.similarity(referenceEmbedding, result.face[0].embedding);
-          const gestures = (result.gesture || []).map(g => g.gesture.toLowerCase());
-          const hasBlinked = gestures.some(g => g.includes("blink"));
-
+        if (face?.embedding) {
+          const sim = human.match.similarity(refEmbedding, face.embedding);
+          const box = document.getElementById("scanStatus");
           if (sim >= 0.55) {
-            faceMatched = true;
-            setStatus(`Face match (${Math.round(sim * 100)}%)! Ab ek baar palak jhapkayein.`, "ok");
-            if (hasBlinked) {
-              isProcessingAttendance = true;
-              setStatus("Blink verified! Location check karke attendance lag rahi hai...");
-              await markAttendance(loggedInWorker.empId, loggedInWorker.pin);
+            box.className = "status-box ok";
+            box.textContent = `Face match (${Math.round(sim * 100)}%)! Ab ek baar palak jhapkayein.`;
+            if (blinked) {
+              punchSent = true;
+              scanning = false;
+              box.textContent = "Blink verified! GPS check karke attendance mark ho rahi hai...";
+              await sendAttendance();
+              break;
             }
           } else {
-            faceMatched = false;
-            setStatus(`Chehra match nahi hua (${Math.round(sim * 100)}%). Roshni mein seedha dekhein.`, "err");
+            box.className = "status-box err";
+            box.textContent = `Face match nahi hua (${Math.round(sim * 100)}%).`;
           }
         }
       }
-      await new Promise(r => setTimeout(r, 120));
+      await new Promise(r => setTimeout(r, 140));
     }
   }
 
-  function markAttendance(empId, pin) {
+  function sendAttendance() {
     return new Promise((resolve) => {
       navigator.geolocation.getCurrentPosition(
         async (pos) => {
-          try {
-            const r = await fetch(APPS_SCRIPT_URL, {
-              method: "POST",
-              body: JSON.stringify({
-                action: "markAttendance",
-                empId,
-                pin,
-                lat: pos.coords.latitude,
-                lng: pos.coords.longitude
-              })
-            });
-            const data = await parseJsonSafe(r);
-            setStatus(data.message, data.status === "success" ? "ok" : "err");
-          } catch (e) {
-            setStatus("Server error: " + e.message, "err");
-          } finally {
-            setTimeout(() => { isProcessingAttendance = false; resolve(); }, 3500);
+          const r = await fetch(APPS_SCRIPT_URL, {
+            method: "POST",
+            body: JSON.stringify({
+              action: "markAttendance",
+              empId: loggedWorker.empId,
+              pin: loggedWorker.pin,
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude
+            })
+          });
+          const data = await parseJson(r);
+          if (data.status === "already_done") {
+            alert("Aapki attendance lag chuki hai.");
+          } else {
+            alert(data.message);
           }
+          if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+          document.getElementById("scanSection").classList.add("hidden");
+          await loadWorkerCalendar();
+          resolve();
         },
         () => {
-          setStatus("GPS location allow karein aur dobara blink karein.", "err");
-          isProcessingAttendance = false;
+          alert("GPS Location allow karein.");
           resolve();
         },
         { enableHighAccuracy: true, timeout: 10000 }
@@ -400,82 +539,16 @@
     });
   }
 
-  async function loadWorkerCalendar() {
-    const ym = document.getElementById("calMonth").value;
-    if (!ym || !loggedInWorker) return;
-    const [yyyy, mm] = ym.split("-");
-    const res = await fetch(`${APPS_SCRIPT_URL}?action=workerCalendar&empId=${encodeURIComponent(loggedInWorker.empId)}&pin=${encodeURIComponent(loggedInWorker.pin)}&month=${mm}/${yyyy}`);
-    const data = await parseJsonSafe(res);
-    if (data.status !== "success") return;
-
-    const dayMap = {};
-    for (const item of data.logs) {
-      if (!dayMap[item.date]) dayMap[item.date] = [];
-      dayMap[item.date].push(item);
-    }
-    const days = new Date(Number(yyyy), Number(mm), 0).getDate();
-    let html = `<div class="cal-grid">`;
-    ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].forEach(d => html += `<div class="cal-head">${d}</div>`);
-    const first = new Date(Number(yyyy), Number(mm) - 1, 1).getDay();
-    for (let i = 0; i < first; i++) html += `<div></div>`;
-    for (let d = 1; d <= days; d++) {
-      const ds = `${String(d).padStart(2,"0")}/${mm}/${yyyy}`;
-      const entries = dayMap[ds] || [];
-      html += `<div class="cal-day ${entries.length ? "present" : "absent"}"><b>${d}</b><div>${entries.length ? "P" : "A"}</div></div>`;
-    }
-    html += `</div>`;
-    document.getElementById("calContainer").innerHTML = html;
-  }
-
-  async function loadAdminReport() {
-    const adminPin = document.getElementById("adminPinInput").value.trim();
-    const res = await fetch(`${APPS_SCRIPT_URL}?action=adminData&adminPin=${encodeURIComponent(adminPin)}`);
-    const data = await parseJsonSafe(res);
-    if (data.status !== "success") {
-      const box = document.getElementById("adminErrorBox");
-      box.textContent = data.message;
-      box.classList.remove("hidden");
-      return;
-    }
-    currentAdminPin = adminPin;
+  async function loadAdminData() {
+    const pin = document.getElementById("adminPin").value.trim();
+    const res = await fetch(`${APPS_SCRIPT_URL}?action=adminData&adminPin=${encodeURIComponent(pin)}`);
+    const data = await parseJson(res);
+    if (data.status !== "success") return alert(data.message);
     document.getElementById("adminLoginBox").classList.add("hidden");
-    document.getElementById("adminContent").classList.remove("hidden");
-    const tbody = document.getElementById("adminTableBody");
-    tbody.innerHTML = data.records.map(r =>
-      `<tr><td>${r.date}</td><td>${r.empId}</td><td>${r.name}</td><td>${r.shift}</td><td>${r.type}</td><td>${r.time}</td><td>${r.distance}</td><td><a href="${r.mapLink}" target="_blank">Map</a></td></tr>`
+    document.getElementById("adminBody").classList.remove("hidden");
+    document.getElementById("adminTable").innerHTML = (data.records || []).map(r =>
+      `<tr><td>${r.date}</td><td>${r.empId}</td><td>${r.name}</td><td>${r.shift}</td><td>${r.type}</td><td>${r.time}</td><td>${r.distance}</td></tr>`
     ).join("");
-  }
-
-  function adminLogout() {
-    currentAdminPin = "";
-    document.getElementById("adminContent").classList.add("hidden");
-    document.getElementById("adminLoginBox").classList.remove("hidden");
-  }
-
-  function handlePhotoFileSelect(event) {
-    const file = event.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = e => {
-      capturedPhotoBase64 = e.target.result;
-      const img = document.getElementById("newEmpPhotoPreview");
-      img.src = capturedPhotoBase64;
-      img.classList.remove("hidden");
-    };
-    reader.readAsDataURL(file);
-  }
-
-  async function submitNewEmployee() {
-    const empId = document.getElementById("newEmpId").value.trim();
-    const name = document.getElementById("newEmpName").value.trim();
-    const dept = document.getElementById("newEmpDept").value.trim();
-    const pin = document.getElementById("newEmpPin").value.trim();
-    const res = await fetch(APPS_SCRIPT_URL, {
-      method: "POST",
-      body: JSON.stringify({ action: "addEmployee", adminPin: currentAdminPin, empId, name, dept, pin, photoBase64: capturedPhotoBase64 })
-    });
-    const data = await parseJsonSafe(res);
-    document.getElementById("enrollStatus").textContent = data.message;
   }
 </script>
 </body>
