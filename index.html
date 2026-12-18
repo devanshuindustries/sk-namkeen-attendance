@@ -3,57 +3,58 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#9e1b24" />
+  <meta name="theme-color" content="#0b4f8a" />
   <link rel="manifest" href="./manifest.json" />
-  <title>SK Namkeen — Employee Dashboard</title>
+  <title>SK Namkeen — Face Attendance System</title>
   <script src="https://cdn.jsdelivr.net/npm/@vladmandic/human/dist/human.js"></script>
   <style>
     :root {
-      --brand: #9e1b24;
-      --brand-dark: #741219;
-      --bg: #f5f5f5;
+      --primary: #0b4f8a;
+      --primary-dark: #07355e;
+      --bg: #f4f8fc;
       --card: #ffffff;
-      --ok: #16a34a;
-      --err: #dc2626;
-      --text: #1f2937;
+      --success: #16a34a;
+      --danger: #dc2626;
+      --text: #1e293b;
     }
     * { box-sizing: border-box; font-family: Arial, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); }
 
-    /* Top Header like screenshot */
-    .topbar {
-      background: var(--brand);
+    header {
+      background: var(--primary);
       color: #fff;
       padding: 14px 18px;
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
     }
-    .topbar-title { margin: 0; font-size: 19px; font-weight: bold; }
-    .topbar-sub { font-size: 13px; opacity: 0.92; margin-top: 2px; }
-    .top-actions { display: flex; gap: 8px; align-items: center; }
-    .icon-btn {
-      background: rgba(255,255,255,0.16);
-      color: #fff;
-      border: 1px solid rgba(255,255,255,0.4);
-      padding: 7px 12px;
+    header h1 { margin: 0; font-size: 18px; }
+    .topbar-sub { font-size: 12px; opacity: 0.9; margin-top: 2px; }
+    .nav-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+    .nav-btns button {
+      background: #fff;
+      color: var(--primary);
+      border: none;
+      padding: 9px 14px;
       border-radius: 6px;
-      cursor: pointer;
       font-weight: bold;
-      font-size: 13px;
+      cursor: pointer;
     }
+    .nav-btns button.active { background: #bae6fd; }
 
-    .container { max-width: 720px; margin: 16px auto; padding: 0 12px; }
+    .container { max-width: 960px; margin: 18px auto; padding: 0 14px; }
     .card {
       background: var(--card);
-      border-radius: 12px;
-      padding: 16px;
-      box-shadow: 0 2px 10px rgba(0,0,0,0.08);
-      margin-bottom: 14px;
+      border-radius: 10px;
+      padding: 18px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+      margin-bottom: 16px;
     }
     .hidden { display: none !important; }
 
-    /* Punch Row (Check In / Check Out / Mark Attendance) */
+    /* Employee Dashboard Punch Row (Blue Theme) */
     .punch-grid {
       display: grid;
       grid-template-columns: 1fr 1fr 1.1fr;
@@ -61,50 +62,46 @@
       align-items: stretch;
     }
     .time-box {
-      border: 1.5px solid var(--brand);
-      border-radius: 14px;
+      border: 1.5px solid var(--primary);
+      border-radius: 12px;
       padding: 10px 8px;
       text-align: center;
-      background: #fff;
+      background: #f8fbff;
     }
-    .time-label { font-size: 13px; color: #4b5563; margin-bottom: 6px; }
-    .time-val { font-size: 17px; font-weight: bold; color: #111827; }
+    .time-label { font-size: 13px; color: #475569; margin-bottom: 6px; }
+    .time-val { font-size: 17px; font-weight: bold; color: var(--primary-dark); }
     .mark-btn {
-      background: #fff;
-      border: 1px solid #e5e7eb;
+      background: var(--primary);
+      color: #fff;
+      border: none;
       border-radius: 12px;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+      box-shadow: 0 2px 6px rgba(11,79,138,0.2);
       font-weight: bold;
-      color: #374151;
       cursor: pointer;
       padding: 10px;
       font-size: 15px;
     }
-    .mark-btn:hover { background: #fef2f2; border-color: var(--brand); color: var(--brand); }
+    .mark-btn:hover { background: var(--primary-dark); }
 
     /* Profile Card */
-    .profile-card {
-      display: flex;
-      gap: 16px;
-      align-items: center;
-    }
+    .profile-card { display: flex; gap: 16px; align-items: center; }
     .avatar {
       width: 96px;
       height: 96px;
       border-radius: 50%;
       object-fit: cover;
-      border: 3px solid var(--brand);
-      background: #e5e7eb;
+      border: 3px solid var(--primary);
+      background: #e2e8f0;
       flex-shrink: 0;
     }
-    .profile-name { font-size: 20px; font-weight: bold; color: var(--brand); margin-bottom: 6px; }
-    .meta-row { font-size: 14px; margin: 3px 0; color: #374151; }
+    .profile-name { font-size: 20px; font-weight: bold; color: var(--primary); margin-bottom: 6px; }
+    .meta-row { font-size: 14px; margin: 3px 0; color: #334155; }
 
     /* Camera Box */
     .video-wrap {
       position: relative;
       width: 100%;
-      max-width: 360px;
+      max-width: 400px;
       margin: 10px auto;
       border-radius: 10px;
       overflow: hidden;
@@ -114,155 +111,274 @@
     canvas.overlay-canvas { position: absolute; top: 0; left: 0; pointer-events: none; }
 
     .status-box {
-      margin-top: 10px;
-      padding: 10px;
+      margin-top: 12px;
+      padding: 12px;
       border-radius: 8px;
       font-weight: bold;
       text-align: center;
-      font-size: 14px;
-      background: #f3f4f6;
+      background: #e0f2fe;
+      color: var(--primary-dark);
     }
     .status-box.ok { background: #dcfce7; color: #166534; }
     .status-box.err { background: #fee2e2; color: #991b1b; }
 
-    /* Calendar Card */
+    /* Calendar */
     .cal-trigger {
       width: 100%;
-      background: #fff;
-      border: 1px solid #e5e7eb;
-      border-radius: 12px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 10px;
       padding: 14px;
       text-align: center;
       font-weight: bold;
-      color: #374151;
+      color: var(--primary-dark);
       cursor: pointer;
-      font-size: 16px;
+      font-size: 15px;
     }
-    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 12px; }
-    .cal-head { text-align: center; font-weight: bold; font-size: 12px; color: #6b7280; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin-top: 12px; }
+    .cal-head { text-align: center; font-weight: bold; font-size: 12px; color: #475569; }
     .cal-day {
-      border: 1px solid #e5e7eb;
+      border: 1px solid #e2e8f0;
       border-radius: 8px;
       padding: 6px 4px;
       text-align: center;
       min-height: 78px;
       font-size: 11px;
-      background: #f9fafb;
+      background: #f8fafc;
     }
     .cal-day.p { background: #dcfce7; border-color: #86efac; }
     .cal-day.a { background: #fee2e2; border-color: #fca5a5; }
     .badge-pa { font-size: 14px; font-weight: bold; margin: 2px 0; }
 
-    .form-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-    input, button.action, button.secondary {
+    input, select, button.action, button.secondary {
       padding: 10px 12px;
-      border-radius: 8px;
+      border-radius: 6px;
       border: 1px solid #cbd5e1;
       font-size: 14px;
     }
-    button.action { background: var(--brand); color: #fff; border: none; font-weight: bold; cursor: pointer; }
-    button.secondary { background: #e5e7eb; color: #111827; border: none; font-weight: bold; cursor: pointer; }
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
-    th, td { border: 1px solid #e5e7eb; padding: 8px; text-align: left; }
-    th { background: #fef2f2; color: var(--brand); }
+    button.action { background: var(--primary); color: #fff; border: none; font-weight: bold; cursor: pointer; }
+    button.action:hover { background: var(--primary-dark); }
+    button.secondary { background: #e2e8f0; color: #0f172a; border: none; font-weight: bold; cursor: pointer; }
+    .form-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; align-items: center; }
+    .badge-bar {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      padding: 10px 12px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 14px;
+    }
+    .enroll-box {
+      border: 1px dashed #94a3b8;
+      border-radius: 10px;
+      padding: 14px;
+      background: #f8fafc;
+      margin-top: 18px;
+    }
+    .admin-cam-box {
+      max-width: 260px;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #000;
+      margin-bottom: 10px;
+      border: 2px solid var(--primary);
+    }
+    .preview-img {
+      width: 120px;
+      height: 120px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 2px solid var(--primary);
+      display: block;
+      margin-top: 8px;
+    }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+    th, td { border: 1px solid #e2e8f0; padding: 8px; text-align: left; }
+    th { background: #eff6ff; color: var(--primary-dark); }
+    .table-wrap { overflow-x: auto; }
   </style>
 </head>
 <body>
 
-<div class="topbar">
+<header>
   <div>
-    <div class="topbar-title" id="headerTitle">Employee Dashboard</div>
+    <h1>SK Namkeen — Attendance System</h1>
     <div class="topbar-sub" id="headerDate">--/--/----</div>
   </div>
-  <div class="top-actions">
-    <button type="button" class="icon-btn" onclick="toggleAdminView()">Admin</button>
-    <button type="button" class="icon-btn hidden" id="btnLogout" onclick="workerLogout()">Logout</button>
+  <div class="nav-btns">
+    <button type="button" id="btnEmployee" class="active" onclick="showTab('employee')">Employee Login</button>
+    <button type="button" id="btnAdmin" onclick="showTab('admin')">Admin</button>
   </div>
-</div>
+</header>
 
 <div class="container">
-  <!-- LOGIN CARD -->
-  <div id="loginCard" class="card">
-    <h3 style="margin-top:0;">Employee Login</h3>
-    <div class="form-row">
+
+  <!-- TAB 1: EMPLOYEE DASHBOARD (NEW LAYOUT, BLUE THEME) -->
+  <div id="tab-employee" class="card">
+    <h2>Employee Login</h2>
+
+    <div id="workerLoginBox" class="form-row">
       <input type="text" id="loginEmpId" placeholder="Worker ID (e.g. EMP0001)" />
-      <input type="password" id="loginPin" placeholder="4-Digit PIN" onkeydown="if(event.key==='Enter') workerLogin()" />
-      <button type="button" class="action" onclick="workerLogin()">Login</button>
+      <input type="password" id="loginWorkerPin" placeholder="Apna 4-digit PIN" onkeydown="if(event.key==='Enter') workerLogin()" />
+      <button type="button" class="action" onclick="workerLogin()">Worker Login</button>
+    </div>
+
+    <div id="workerPanel" class="hidden">
+      <div class="badge-bar">
+        <span id="loggedWorkerInfo" style="font-weight:bold;"></span>
+        <button type="button" class="secondary" onclick="workerLogout()">Logout</button>
+      </div>
+
+      <!-- Check In / Check Out / Mark Attendance -->
+      <div class="card" style="box-shadow:none; border:1px solid #e2e8f0;">
+        <div class="punch-grid">
+          <div class="time-box">
+            <div class="time-label">Check In</div>
+            <div class="time-val" id="todayIn">--:--</div>
+          </div>
+          <div class="time-box">
+            <div class="time-label">Check Out</div>
+            <div class="time-val" id="todayOut">--:--</div>
+          </div>
+          <button type="button" class="mark-btn" onclick="openScanAndMark()">Mark Attendance</button>
+        </div>
+
+        <div id="scanSection" class="hidden" style="margin-top:14px;">
+          <div class="video-wrap">
+            <video id="video" autoplay muted playsinline></video>
+            <canvas id="overlay" class="overlay-canvas"></canvas>
+          </div>
+          <div id="scanStatus" class="status-box">Chehra match karein aur ek baar palak jhapkayein...</div>
+        </div>
+      </div>
+
+      <!-- Employee Photo & Details -->
+      <div class="card profile-card" style="box-shadow:none; border:1px solid #e2e8f0;">
+        <img id="empAvatar" class="avatar" alt="Employee Photo" />
+        <div>
+          <div class="profile-name" id="empName">--</div>
+          <div class="meta-row"><b>Emp ID:</b> <span id="empIdText">--</span></div>
+          <div class="meta-row"><b>Department:</b> <span id="empDeptText">--</span></div>
+          <div class="meta-row"><b>Shift:</b> DAY (24 Hours Window)</div>
+          <div class="meta-row"><b>Rule:</b> Minimum 7 hours = Present (P)</div>
+        </div>
+      </div>
+
+      <!-- Calendar Tab -->
+      <div class="card" style="box-shadow:none; border:1px solid #e2e8f0;">
+        <button type="button" class="cal-trigger" onclick="toggleCalendarSection()">
+          📅 My Attendance Calendar (P / A)
+        </button>
+        <div id="calendarSection" class="hidden" style="margin-top:12px;">
+          <div class="form-row">
+            <input type="month" id="calMonth" onchange="loadWorkerCalendar()" />
+            <span id="calSummaryText" style="font-weight:bold; font-size:13px;"></span>
+          </div>
+          <div id="calContainer"></div>
+        </div>
+      </div>
     </div>
   </div>
 
-  <!-- EMPLOYEE DASHBOARD -->
-  <div id="employeeDashboard" class="hidden">
-    <!-- Check In / Check Out / Mark Attendance -->
-    <div class="card">
-      <div class="punch-grid">
-        <div class="time-box">
-          <div class="time-label">Check In</div>
-          <div class="time-val" id="todayIn">--:--</div>
-        </div>
-        <div class="time-box">
-          <div class="time-label">Check Out</div>
-          <div class="time-val" id="todayOut">--:--</div>
-        </div>
-        <button type="button" class="mark-btn" id="markBtn" onclick="openScanAndMark()">Mark Attendance</button>
-      </div>
+  <!-- TAB 2: ADMIN DASHBOARD (ORIGINAL STRUCTURE UNCHANGED) -->
+  <div id="tab-admin" class="card hidden">
+    <h2>Admin Dashboard (Sirf Admin Ke Liye)</h2>
 
-      <!-- Face Scan Box (opens when Mark Attendance is clicked) -->
-      <div id="scanSection" class="hidden" style="margin-top:14px;">
-        <div class="video-wrap">
-          <video id="video" autoplay muted playsinline></video>
-          <canvas id="overlay" class="overlay-canvas"></canvas>
-        </div>
-        <div id="scanStatus" class="status-box">Chehra match karein aur ek baar palak jhapkayein...</div>
-      </div>
-    </div>
-
-    <!-- Employee Photo & Details -->
-    <div class="card profile-card">
-      <img id="empAvatar" class="avatar" alt="Employee Photo" />
-      <div>
-        <div class="profile-name" id="empName">--</div>
-        <div class="meta-row"><b>Emp ID:</b> <span id="empIdText">--</span></div>
-        <div class="meta-row"><b>Department:</b> <span id="empDeptText">--</span></div>
-        <div class="meta-row"><b>Shift:</b> DAY (24 Hours Window)</div>
-        <div class="meta-row"><b>Rule:</b> Minimum 7 hours = Present (P)</div>
-      </div>
-    </div>
-
-    <!-- Calendar Tab -->
-    <div class="card">
-      <button type="button" class="cal-trigger" onclick="toggleCalendarSection()">
-        📅 My Attendance Calendar (P / A)
-      </button>
-
-      <div id="calendarSection" class="hidden" style="margin-top:12px;">
-        <div class="form-row">
-          <input type="month" id="calMonth" onchange="loadWorkerCalendar()" />
-          <span id="calSummaryText" style="font-weight:bold; font-size:13px;"></span>
-        </div>
-        <div id="calGridWrap"></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ADMIN PANEL -->
-  <div id="adminCard" class="card hidden">
-    <h3 style="margin-top:0;">Admin Panel</h3>
     <div id="adminLoginBox" class="form-row">
-      <input type="password" id="adminPin" placeholder="Admin PIN" />
-      <button type="button" class="action" onclick="loadAdminData()">Login</button>
+      <input type="password" id="adminPinInput" placeholder="Admin PIN dalein (e.g. SKN@2026)" onkeydown="if(event.key==='Enter') loadAdminReport()" />
+      <button type="button" class="action" onclick="loadAdminReport()">Admin Login</button>
     </div>
-    <div id="adminBody" class="hidden">
-      <div style="overflow-x:auto;">
-        <table>
-          <thead>
-            <tr><th>Date</th><th>Emp ID</th><th>Name</th><th>Shift</th><th>Status</th><th>Time</th><th>Distance</th></tr>
-          </thead>
-          <tbody id="adminTable"></tbody>
-        </table>
+    <div id="adminErrorBox" class="status-box err hidden" style="margin-top:8px;"></div>
+
+    <div id="adminContent" class="hidden">
+      <div class="badge-bar">
+        <span><b>Admin Session Active</b></span>
+        <button type="button" class="secondary" onclick="adminLogout()">Admin Logout</button>
+      </div>
+
+      <!-- ADD NEW EMPLOYEE WITH FACE PHOTO -->
+      <button type="button" class="action" style="margin-bottom:14px;" onclick="toggleEmployeeForm()">Naya Employee Jodein</button>
+      <div id="employeeForm" class="enroll-box hidden">
+        <h3 style="margin-top:0;">Naya Employee Jodein & Face Photo Capture Karein</h3>
+        <div class="form-row">
+          <input type="text" id="newEmpId" placeholder="New Emp ID (e.g. EMP0002)" />
+          <input type="text" id="newEmpName" placeholder="Employee Ka Naam" />
+          <input type="text" id="newEmpDept" placeholder="Department (e.g. PACKING / SALE)" />
+          <input type="password" id="newEmpPin" placeholder="4-Digit Worker PIN" />
+        </div>
+
+        <div id="adminCamWrap" class="admin-cam-box hidden">
+          <video id="adminVideo" autoplay muted playsinline></video>
+        </div>
+
+        <div class="form-row">
+          <button type="button" class="secondary" onclick="startAdminCamera()">Admin Camera Chalu Karein</button>
+          <button type="button" class="action" onclick="captureFaceFromCamera()">Live Camera Se Photo Lein</button>
+          <input type="file" id="newEmpPhotoFile" accept="image/*" onchange="handlePhotoFileSelect(event)" />
+          <button type="button" class="action" style="background:var(--success);" onclick="submitNewEmployee()">Employee Save Karein</button>
+        </div>
+
+        <canvas id="captureCanvas" width="320" height="320" class="hidden"></canvas>
+        <div id="photoPreviewWrap" class="hidden">
+          <span style="font-size:12px; font-weight:bold;">Selected / Captured Face Photo:</span>
+          <img id="newEmpPhotoPreview" class="preview-img" alt="Face Preview" />
+        </div>
+        <div id="enrollStatus" style="margin-top:8px; font-weight:bold; font-size:13px;"></div>
+      </div>
+
+      <button type="button" class="action" style="margin-bottom:14px;" onclick="toggleAdminReports()">Reports</button>
+      <div id="adminReports" class="hidden">
+        <h3 style="margin-top:22px;">Sabhi Employees Ki Attendance Report</h3>
+        <div class="form-row">
+          <input type="text" id="adminFilterEmpId" placeholder="Employee ID" oninput="renderAdminTable()" />
+          <label>From <input type="date" id="adminFilterStartDate" aria-label="Start date" onchange="renderAdminTable()" /></label>
+          <label>To <input type="date" id="adminFilterEndDate" aria-label="End date" onchange="renderAdminTable()" /></label>
+          <select id="adminFilterShift" onchange="renderAdminTable()">
+            <option value="">All Shifts</option>
+            <option value="DAY">DAY Shift</option>
+          </select>
+        </div>
+        <div id="adminReportInfo" class="status-box hidden"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Emp ID</th>
+                <th>Name</th>
+                <th>Shift</th>
+                <th>Status</th>
+                <th>Time</th>
+                <th>Distance</th>
+                <th>Map</th>
+              </tr>
+            </thead>
+            <tbody id="adminTableBody"></tbody>
+          </table>
+        </div>
+
+        <h3 style="margin-top:22px;">Month-wise Present / Absent Report</h3>
+        <div class="form-row">
+          <label>Month <input type="month" id="adminSummaryMonth" onchange="renderMonthlySummary()" /></label>
+        </div>
+        <div id="adminSummaryInfo" class="status-box hidden"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Emp ID</th><th>Name</th><th>Total Present</th><th>Total Absent</th></tr>
+            </thead>
+            <tbody id="adminSummaryBody"></tbody>
+          </table>
+        </div>
       </div>
     </div>
   </div>
+
 </div>
 
 <script>
@@ -277,95 +393,112 @@
       detector: { enabled: true, maxDetected: 1 },
       mesh: { enabled: true },
       description: { enabled: true },
-      iris: { enabled: false }, emotion: { enabled: false }, age: { enabled: false }, gender: { enabled: false }
+      iris: { enabled: false },
+      emotion: { enabled: false },
+      age: { enabled: false },
+      gender: { enabled: false }
     },
     gesture: { enabled: true },
-    body: { enabled: false }, hand: { enabled: false }, object: { enabled: false }, segmentation: { enabled: false }
+    body: { enabled: false },
+    hand: { enabled: false },
+    object: { enabled: false },
+    segmentation: { enabled: false }
   };
 
   let human = null;
-  let loggedWorker = null;
+  let loggedInWorker = null;
   let refEmbedding = null;
-  let stream = null;
+  let activeStream = null;
+  let adminStream = null;
   let scanning = false;
   let punchSent = false;
   let currentMonthLogs = [];
+
+  let currentAdminPin = "";
+  let adminRecords = [];
+  let employeeRoster = [];
+  let adminSummaryError = "";
+  let capturedPhotoBase64 = "";
 
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
   }
 
   function formatDDMMYYYY(d = new Date()) {
-    const dd = String(d.getDate()).padStart(2, "0");
-    const mm = String(d.getMonth() + 1).padStart(2, "0");
-    const yyyy = d.getFullYear();
-    return `${dd}/${mm}/${yyyy}`;
+    return `${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}/${d.getFullYear()}`;
   }
 
   const todayStr = formatDDMMYYYY();
   document.getElementById("headerDate").textContent = todayStr;
   const nowObj = new Date();
-  document.getElementById("calMonth").value = `${nowObj.getFullYear()}-${String(nowObj.getMonth() + 1).padStart(2, "0")}`;
+  const currentMonthValue = `${nowObj.getFullYear()}-${String(nowObj.getMonth() + 1).padStart(2, "0")}`;
+  document.getElementById("calMonth").value = currentMonthValue;
+  document.getElementById("adminSummaryMonth").value = currentMonthValue;
 
-  async function parseJson(res) {
-    return JSON.parse(await res.text());
+  function showTab(tabName) {
+    ["employee", "admin"].forEach(t => {
+      document.getElementById("tab-" + t).classList.toggle("hidden", t !== tabName);
+      document.getElementById("btn" + t.charAt(0).toUpperCase() + t.slice(1)).classList.toggle("active", t === tabName);
+    });
   }
 
-  function toggleAdminView() {
-    const isAdminOpen = !document.getElementById("adminCard").classList.contains("hidden");
-    document.getElementById("adminCard").classList.toggle("hidden", isAdminOpen);
-    document.getElementById("loginCard").classList.toggle("hidden", !isAdminOpen || !!loggedWorker);
-    document.getElementById("employeeDashboard").classList.toggle("hidden", !isAdminOpen ? true : !loggedWorker);
+  async function parseJsonSafe(res) {
+    const raw = await res.text();
+    try { return JSON.parse(raw); }
+    catch { throw new Error("Server se valid JSON nahi mila. Apps Script deployment ('Anyone') check karein."); }
   }
 
+  // ===== EMPLOYEE SECTION =====
   async function workerLogin() {
     const empId = document.getElementById("loginEmpId").value.trim();
-    const pin = document.getElementById("loginPin").value.trim();
-    if (!empId || !pin) return alert("Worker ID aur PIN dalein.");
+    const pin = document.getElementById("loginWorkerPin").value.trim();
+    if (!empId || !pin) return alert("Worker ID aur PIN dono dalein.");
 
-    const res = await fetch(`${APPS_SCRIPT_URL}?action=workerLogin&empId=${encodeURIComponent(empId)}&pin=${encodeURIComponent(pin)}`);
-    const data = await parseJson(res);
-    if (data.status !== "success") return alert(data.message);
+    try {
+      const res = await fetch(`${APPS_SCRIPT_URL}?action=workerLogin&empId=${encodeURIComponent(empId)}&pin=${encodeURIComponent(pin)}`);
+      const data = await parseJsonSafe(res);
+      if (data.status !== "success") return alert(data.message);
 
-    loggedWorker = { ...data.worker, pin };
-    document.getElementById("loginCard").classList.add("hidden");
-    document.getElementById("adminCard").classList.add("hidden");
-    document.getElementById("employeeDashboard").classList.remove("hidden");
-    document.getElementById("btnLogout").classList.remove("hidden");
+      loggedInWorker = { ...data.worker, pin };
+      document.getElementById("workerLoginBox").classList.add("hidden");
+      document.getElementById("workerPanel").classList.remove("hidden");
+      document.getElementById("loggedWorkerInfo").textContent = `${loggedInWorker.name} (${loggedInWorker.empId}) — ${loggedInWorker.dept}`;
 
-    document.getElementById("empName").textContent = loggedWorker.name;
-    document.getElementById("empIdText").textContent = loggedWorker.empId;
-    document.getElementById("empDeptText").textContent = loggedWorker.dept;
+      document.getElementById("empName").textContent = loggedInWorker.name;
+      document.getElementById("empIdText").textContent = loggedInWorker.empId;
+      document.getElementById("empDeptText").textContent = loggedInWorker.dept;
 
-    // Fetch employee photo privately
-    const pRes = await fetch(`${APPS_SCRIPT_URL}?action=getMyPhoto&empId=${encodeURIComponent(empId)}&pin=${encodeURIComponent(pin)}`);
-    const pData = await parseJson(pRes);
-    if (pData.status === "success" && pData.dataUrl) {
-      document.getElementById("empAvatar").src = pData.dataUrl;
-      if (!human) {
-        human = new Human.Human(humanConfig);
-        await human.load();
+      const pRes = await fetch(`${APPS_SCRIPT_URL}?action=getMyPhoto&empId=${encodeURIComponent(empId)}&pin=${encodeURIComponent(pin)}`);
+      const pData = await parseJsonSafe(pRes);
+      if (pData.status === "success" && pData.dataUrl) {
+        document.getElementById("empAvatar").src = pData.dataUrl;
+        if (!human) {
+          human = new Human.Human(humanConfig);
+          await human.load();
+        }
+        const img = new Image();
+        img.src = pData.dataUrl;
+        await new Promise(r => { img.onload = r; });
+        const det = await human.detect(img);
+        refEmbedding = det.face?.[0]?.embedding || null;
       }
-      const img = new Image();
-      img.src = pData.dataUrl;
-      await new Promise(r => { img.onload = r; });
-      const det = await human.detect(img);
-      refEmbedding = det.face?.[0]?.embedding || null;
-    }
 
-    await loadWorkerCalendar();
+      await loadWorkerCalendar();
+    } catch (err) {
+      alert("Login Error: " + err.message);
+    }
   }
 
   function workerLogout() {
     scanning = false;
     punchSent = false;
-    loggedWorker = null;
+    loggedInWorker = null;
     refEmbedding = null;
-    if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
-    document.getElementById("employeeDashboard").classList.add("hidden");
-    document.getElementById("btnLogout").classList.add("hidden");
-    document.getElementById("loginCard").classList.remove("hidden");
-    document.getElementById("loginPin").value = "";
+    if (activeStream) { activeStream.getTracks().forEach(t => t.stop()); activeStream = null; }
+    document.getElementById("video").srcObject = null;
+    document.getElementById("workerPanel").classList.add("hidden");
+    document.getElementById("workerLoginBox").classList.remove("hidden");
+    document.getElementById("loginWorkerPin").value = "";
   }
 
   function toggleCalendarSection() {
@@ -386,23 +519,22 @@
   }
 
   async function loadWorkerCalendar() {
-    if (!loggedWorker) return;
+    if (!loggedInWorker) return;
     const ym = document.getElementById("calMonth").value;
+    if (!ym) return;
     const [yyyy, mm] = ym.split("-");
-    const res = await fetch(`${APPS_SCRIPT_URL}?action=workerCalendar&empId=${encodeURIComponent(loggedWorker.empId)}&pin=${encodeURIComponent(loggedWorker.pin)}&month=${mm}/${yyyy}`);
-    const data = await parseJson(res);
+
+    const res = await fetch(`${APPS_SCRIPT_URL}?action=workerCalendar&empId=${encodeURIComponent(loggedInWorker.empId)}&pin=${encodeURIComponent(loggedInWorker.pin)}&month=${mm}/${yyyy}`);
+    const data = await parseJsonSafe(res);
     if (data.status !== "success") return;
 
     currentMonthLogs = data.logs || [];
-
-    // Update Today's Check In / Check Out boxes
     const todayEntries = currentMonthLogs.filter(x => x.date === todayStr);
-    const inEntry = todayEntries.find(x => x.status === "IN");
-    const outEntry = todayEntries.find(x => x.status === "OUT");
-    document.getElementById("todayIn").textContent = inEntry ? inEntry.time : "--:--";
-    document.getElementById("todayOut").textContent = outEntry ? outEntry.time : "--:--";
+    const inToday = todayEntries.find(x => x.status === "IN");
+    const outToday = todayEntries.find(x => x.status === "OUT");
+    document.getElementById("todayIn").textContent = inToday ? inToday.time : "--:--";
+    document.getElementById("todayOut").textContent = outToday ? outToday.time : "--:--";
 
-    // Group by date
     const byDate = {};
     for (const row of currentMonthLogs) {
       if (!byDate[row.date]) byDate[row.date] = [];
@@ -411,8 +543,7 @@
 
     const daysInMonth = new Date(Number(yyyy), Number(mm), 0).getDate();
     const firstDay = new Date(Number(yyyy), Number(mm) - 1, 1).getDay();
-    let pCount = 0;
-    let aCount = 0;
+    let pCount = 0, aCount = 0;
 
     let html = `<div class="cal-grid">`;
     ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].forEach(d => html += `<div class="cal-head">${d}</div>`);
@@ -444,14 +575,12 @@
       `;
     }
     html += `</div>`;
-    document.getElementById("calGridWrap").innerHTML = html;
+    document.getElementById("calContainer").innerHTML = html;
     document.getElementById("calSummaryText").textContent = `Present (P): ${pCount} | Absent (A): ${aCount}`;
   }
 
   async function openScanAndMark() {
-    if (!loggedWorker) return;
-
-    // Client-side quick guard (backend also enforces 2-punch limit)
+    if (!loggedInWorker) return;
     const todayEntries = currentMonthLogs.filter(x => x.date === todayStr);
     if (todayEntries.length >= 2) {
       return alert("Aapki attendance lag chuki hai.");
@@ -460,13 +589,12 @@
     document.getElementById("scanSection").classList.remove("hidden");
     punchSent = false;
 
-    if (!stream) {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+    if (!activeStream) {
+      activeStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
       const video = document.getElementById("video");
-      video.srcObject = stream;
+      video.srcObject = activeStream;
       await video.play();
     }
-
     if (!scanning) {
       scanning = true;
       scanLoop();
@@ -475,7 +603,7 @@
 
   async function scanLoop() {
     const video = document.getElementById("video");
-    while (scanning && loggedWorker && !punchSent) {
+    while (scanning && loggedInWorker && !punchSent) {
       if (refEmbedding && video.readyState >= 2) {
         const res = await human.detect(video);
         const face = res.face?.[0];
@@ -513,19 +641,15 @@
             method: "POST",
             body: JSON.stringify({
               action: "markAttendance",
-              empId: loggedWorker.empId,
-              pin: loggedWorker.pin,
+              empId: loggedInWorker.empId,
+              pin: loggedInWorker.pin,
               lat: pos.coords.latitude,
               lng: pos.coords.longitude
             })
           });
-          const data = await parseJson(r);
-          if (data.status === "already_done") {
-            alert("Aapki attendance lag chuki hai.");
-          } else {
-            alert(data.message);
-          }
-          if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+          const data = await parseJsonSafe(r);
+          alert(data.status === "already_done" ? "Aapki attendance lag chuki hai." : data.message);
+          if (activeStream) { activeStream.getTracks().forEach(t => t.stop()); activeStream = null; }
           document.getElementById("scanSection").classList.add("hidden");
           await loadWorkerCalendar();
           resolve();
@@ -539,16 +663,237 @@
     });
   }
 
-  async function loadAdminData() {
-    const pin = document.getElementById("adminPin").value.trim();
-    const res = await fetch(`${APPS_SCRIPT_URL}?action=adminData&adminPin=${encodeURIComponent(pin)}`);
-    const data = await parseJson(res);
-    if (data.status !== "success") return alert(data.message);
-    document.getElementById("adminLoginBox").classList.add("hidden");
-    document.getElementById("adminBody").classList.remove("hidden");
-    document.getElementById("adminTable").innerHTML = (data.records || []).map(r =>
-      `<tr><td>${r.date}</td><td>${r.empId}</td><td>${r.name}</td><td>${r.shift}</td><td>${r.type}</td><td>${r.time}</td><td>${r.distance}</td></tr>`
-    ).join("");
+  // ===== ADMIN SECTION (ORIGINAL) =====
+  async function loadEmployeeRoster() {
+    const res = await fetch(`${APPS_SCRIPT_URL}?action=staffList`);
+    const data = await parseJsonSafe(res);
+    if (data.status !== "success" || !Array.isArray(data.staff)) {
+      throw new Error(data.message || "Employee list load nahi ho saki.");
+    }
+    employeeRoster = data.staff.map(p => ({ empId: String(p.empId || ""), name: String(p.name || "") })).filter(p => p.empId);
+  }
+
+  async function loadAdminReport() {
+    const adminPin = document.getElementById("adminPinInput").value.trim();
+    const statusBox = document.getElementById("adminErrorBox");
+    if (!adminPin) {
+      statusBox.textContent = "Kripya Admin PIN dalein.";
+      statusBox.classList.remove("hidden");
+      return;
+    }
+    try {
+      statusBox.textContent = "Admin data load ho raha hai...";
+      statusBox.classList.remove("hidden");
+      const res = await fetch(`${APPS_SCRIPT_URL}?action=adminData&adminPin=${encodeURIComponent(adminPin)}`);
+      const data = await parseJsonSafe(res);
+      if (data.status !== "success") throw new Error(data.message || "Admin PIN galat hai ya data nahi mila.");
+
+      statusBox.textContent = "";
+      statusBox.classList.add("hidden");
+      currentAdminPin = adminPin;
+      adminRecords = Array.isArray(data.records) ? data.records : [];
+      try { await loadEmployeeRoster(); adminSummaryError = ""; }
+      catch (e) { adminSummaryError = e.message; }
+
+      document.getElementById("adminLoginBox").classList.add("hidden");
+      document.getElementById("adminContent").classList.remove("hidden");
+      renderAdminTable();
+      renderMonthlySummary();
+    } catch (err) {
+      statusBox.textContent = "Admin Error: " + err.message;
+      statusBox.classList.remove("hidden");
+    }
+  }
+
+  function adminLogout() {
+    currentAdminPin = "";
+    if (adminStream) { adminStream.getTracks().forEach(t => t.stop()); adminStream = null; }
+    document.getElementById("adminPinInput").value = "";
+    document.getElementById("adminContent").classList.add("hidden");
+    document.getElementById("adminLoginBox").classList.remove("hidden");
+    document.getElementById("employeeForm").classList.add("hidden");
+    document.getElementById("adminReports").classList.add("hidden");
+  }
+
+  function toggleEmployeeForm() { document.getElementById("employeeForm").classList.toggle("hidden"); }
+  function toggleAdminReports() { document.getElementById("adminReports").classList.toggle("hidden"); }
+
+  async function startAdminCamera() {
+    try {
+      adminStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+      const v = document.getElementById("adminVideo");
+      v.srcObject = adminStream;
+      await v.play();
+      document.getElementById("adminCamWrap").classList.remove("hidden");
+    } catch (err) {
+      document.getElementById("enrollStatus").textContent = "Camera error: " + err.message;
+      document.getElementById("enrollStatus").style.color = "var(--danger)";
+    }
+  }
+
+  function drawCenterSquareToCanvas(source, srcW, srcH, canvas) {
+    const ctx = canvas.getContext("2d");
+    const size = Math.min(srcW, srcH);
+    const sx = Math.max(0, (srcW - size) / 2);
+    const sy = Math.max(0, (srcH - size) / 2);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(source, sx, sy, size, size, 0, 0, canvas.width, canvas.height);
+  }
+
+  function setCapturedPhoto(dataUrl) {
+    capturedPhotoBase64 = dataUrl;
+    document.getElementById("newEmpPhotoPreview").src = dataUrl;
+    document.getElementById("photoPreviewWrap").classList.remove("hidden");
+    document.getElementById("enrollStatus").textContent = "Face photo ready hai.";
+    document.getElementById("enrollStatus").style.color = "var(--success)";
+  }
+
+  async function captureFaceFromCamera() {
+    let v = document.getElementById("adminVideo");
+    if (!v.srcObject || v.readyState < 2) { await startAdminCamera(); v = document.getElementById("adminVideo"); }
+    if (!v.videoWidth) return alert("Camera ready nahi hai.");
+    const canvas = document.getElementById("captureCanvas");
+    drawCenterSquareToCanvas(v, v.videoWidth, v.videoHeight, canvas);
+    setCapturedPhoto(canvas.toDataURL("image/jpeg", 0.9));
+  }
+
+  function handlePhotoFileSelect(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.getElementById("captureCanvas");
+        drawCenterSquareToCanvas(img, img.naturalWidth || img.width, img.naturalHeight || img.height, canvas);
+        setCapturedPhoto(canvas.toDataURL("image/jpeg", 0.9));
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  async function submitNewEmployee() {
+    if (!currentAdminPin) return alert("Pehle Admin Login karein.");
+    const empId = document.getElementById("newEmpId").value.trim();
+    const name = document.getElementById("newEmpName").value.trim();
+    const dept = document.getElementById("newEmpDept").value.trim();
+    const pin = document.getElementById("newEmpPin").value.trim();
+    const statusEl = document.getElementById("enrollStatus");
+    if (!empId || !name || !dept || !pin || !capturedPhotoBase64) {
+      statusEl.textContent = "Sabhi fields aur Face Photo zaroori hai.";
+      statusEl.style.color = "var(--danger)";
+      return;
+    }
+    statusEl.textContent = "Save ho raha hai...";
+    statusEl.style.color = "var(--primary-dark)";
+    try {
+      const r = await fetch(APPS_SCRIPT_URL, {
+        method: "POST",
+        body: JSON.stringify({ action: "addEmployee", adminPin: currentAdminPin, empId, name, dept, pin, photoBase64: capturedPhotoBase64 })
+      });
+      const result = await parseJsonSafe(r);
+      statusEl.textContent = result.message;
+      statusEl.style.color = result.status === "success" ? "var(--success)" : "var(--danger)";
+      if (result.status === "success") {
+        ["newEmpId","newEmpName","newEmpDept","newEmpPin","newEmpPhotoFile"].forEach(id => document.getElementById(id).value = "");
+        capturedPhotoBase64 = "";
+        document.getElementById("photoPreviewWrap").classList.add("hidden");
+        await loadEmployeeRoster();
+        renderMonthlySummary();
+      }
+    } catch (err) {
+      statusEl.textContent = "Save Error: " + err.message;
+      statusEl.style.color = "var(--danger)";
+    }
+  }
+
+  function attendanceDateToIso(value) {
+    const text = String(value || "").trim();
+    const d = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (d) return `${d[3]}-${d[2].padStart(2,"0")}-${d[1].padStart(2,"0")}`;
+    const iso = text.match(/^(\d{4}-\d{2}-\d{2})/);
+    return iso ? iso[1] : "";
+  }
+
+  function renderAdminTable() {
+    const fEmpId = document.getElementById("adminFilterEmpId").value.trim().toLowerCase();
+    const startDate = document.getElementById("adminFilterStartDate").value;
+    const endDate = document.getElementById("adminFilterEndDate").value;
+    const fShift = document.getElementById("adminFilterShift").value;
+    const tbody = document.getElementById("adminTableBody");
+    const info = document.getElementById("adminReportInfo");
+    tbody.innerHTML = "";
+
+    if (startDate && endDate && startDate > endDate) {
+      info.textContent = "Date range galat hai: From date, To date se pehle honi chahiye.";
+      info.classList.remove("hidden"); info.classList.add("err");
+      return;
+    }
+    info.textContent = ""; info.classList.add("hidden"); info.classList.remove("err");
+
+    const filtered = adminRecords.filter(r => {
+      const rd = attendanceDateToIso(r.date);
+      return (!fEmpId || String(r.empId).toLowerCase().includes(fEmpId)) &&
+             (!startDate || rd >= startDate) &&
+             (!endDate || rd <= endDate) &&
+             (!fShift || r.shift === fShift);
+    });
+
+    for (const r of filtered) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td>${r.date}</td><td>${r.empId}</td><td>${r.name}</td><td><b>${r.shift}</b></td><td>${r.type}</td><td>${r.time}</td><td>${r.distance}</td><td><a href="${r.mapLink}" target="_blank">Map</a></td>`;
+      tbody.appendChild(tr);
+    }
+  }
+
+  function renderMonthlySummary() {
+    const monthValue = document.getElementById("adminSummaryMonth").value;
+    const tbody = document.getElementById("adminSummaryBody");
+    const info = document.getElementById("adminSummaryInfo");
+    tbody.innerHTML = ""; info.textContent = ""; info.classList.add("hidden"); info.classList.remove("err");
+    if (!monthValue) return;
+    if (adminSummaryError) {
+      info.textContent = `Employee list load nahi hui. ${adminSummaryError}`;
+      info.classList.remove("hidden"); info.classList.add("err");
+    }
+
+    const [y, m] = monthValue.split("-").map(Number);
+    const daysInMonth = new Date(y, m, 0).getDate();
+    const today = new Date();
+    const cm = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,"0")}`;
+    const reportDays = monthValue === cm ? today.getDate() : monthValue > cm ? 0 : daysInMonth;
+
+    const employees = new Map(employeeRoster.map(p => [p.empId, p.name]));
+    for (const r of adminRecords) {
+      if (r.empId && !employees.has(r.empId)) employees.set(r.empId, r.name || "");
+    }
+
+    const byEmpDate = new Map();
+    for (const r of adminRecords) {
+      const d = attendanceDateToIso(r.date);
+      if (!r.empId || !d || d.slice(0,7) !== monthValue) continue;
+      const key = `${r.empId}__${d}`;
+      if (!byEmpDate.has(key)) byEmpDate.set(key, []);
+      byEmpDate.get(key).push(r);
+    }
+
+    for (const [empId, name] of [...employees.entries()].sort(([a],[b]) => a.localeCompare(b))) {
+      let present = 0;
+      for (let d = 1; d <= reportDays; d++) {
+        const ds = `${y}-${String(m).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+        const rows = byEmpDate.get(`${empId}__${ds}`) || [];
+        const inR = rows.find(x => x.type === "IN");
+        const outR = rows.find(x => x.type === "OUT");
+        if (inR && outR) {
+          const m1 = parseTimeToMinutes(inR.time), m2 = parseTimeToMinutes(outR.time);
+          if (m1 !== null && m2 !== null && (m2 - m1) / 60 >= MIN_PRESENT_HOURS) present++;
+        }
+      }
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td>${empId}</td><td>${name}</td><td>${present}</td><td>${reportDays - present}</td>`;
+      tbody.appendChild(tr);
+    }
   }
 </script>
 </body>
