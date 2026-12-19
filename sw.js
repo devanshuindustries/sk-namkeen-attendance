@@ -1,4 +1,4 @@
-const CACHE_NAME = "sk-attendance-v2";
+const CACHE_NAME = "sk-attendance-v3";
 const ASSETS = ["./", "./index.html", "./manifest.json", "./sk-namkeen-logo.png"];
 
 self.addEventListener("install", (e) => {
